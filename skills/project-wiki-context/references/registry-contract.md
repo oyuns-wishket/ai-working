@@ -4,6 +4,9 @@ The reader supports two layouts. V1 reads `<registry-root>/registry/project-regi
 
 ## Identity
 
+- Optional owner opt-in `defaults.non_git_common: true`: a non-Git working folder resolves to AIDP common knowledge only (`matched_by: non-git-common`), never to a customer scope.
+- A session inside the knowledge repository's own customer folder borrows the read scopes of the single connected project whose `canonical_write_target` contains it (`matched_by: knowledge-folder:<id>`, write target cleared). Several owners with different scopes stay repo-only.
+
 - `id` is a normalized credential-free remote identity: lowercase host plus repository path without `.git`.
 - Match `canonical_remote` first, then `remote_aliases`.
 - Multiple local folders and Git worktrees with the same normalized remote resolve to one entry.
@@ -21,13 +24,16 @@ Every discovered canonical remote must have exactly one registry entry or an exp
 ## Retrieval safety
 
 - Default allowed status: `canonical`.
-- Reject overdue documents (`review_by` before today), invalid/missing frontmatter, paths outside the registered namespace, and symlink escapes.
+- Reject invalid/missing frontmatter, paths outside the registered namespace, and symlink escapes. Overdue documents (`review_by` before today) stay eligible with `freshness: overdue:<date>` and are listed in `stale` (2026-11-30: hiding them removed current work context; the label asks for verification instead).
 - Always exclude `raw/`, `derived/`, `.runtime/`, `omc-inbox/`, and `wiki/80-observations/` from ordinary retrieval.
 - Enforce registry `max_documents` and `max_total_bytes`.
 - `max_records` (0..4, default 1) caps `type: record` notes (dated meeting/design/review records) per route. Knowledge
-  types (domain, runbook, lesson, decision, system, charter, …) are selected first by score; matching records only take
-  slots knowledge left, so a matching `lesson` is never displaced by a record. Records still need a query match.
-- Each returned document carries `type`. `warnings` lists one summary line plus one line per rejected document;
+  and records share one score order; a continuation prompt (이어서·계속·지난번·어디까지 …) adds 30 to records so the record of
+  the work being continued surfaces. Records still need a query match.
+- Scoring adds bounded Hangul syllable-bigram credit for near spellings, expands observed misspellings
+  (`QUERY_SYNONYMS`), and gives a +5 tie-break to notes linked (related ids or body wikilinks) to the top matches.
+  Neighbours without their own match are never injected by this step.
+- Each returned document carries `type` and `freshness`. `warnings` lists one summary line plus one line per rejected or stale document;
   `knowledge_health.rejected_reasons` counts them by category (`overdue`, `invalid-source-ref`, `provisional`, …).
 - V1 retains its legacy index behavior: `index.md` consumes bytes but no document slot, and `documents` combines the index with `query_documents`. V2 indexes are navigation-only, never injected, and consume neither budget; both result arrays contain only selected notes.
 - Optional `intent_routes` map stable query terms to explicit namespace-relative documents. Intent score augments text

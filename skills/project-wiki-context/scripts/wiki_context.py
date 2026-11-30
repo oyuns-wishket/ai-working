@@ -246,11 +246,55 @@ def resolve_entry(registry: dict, identity: GitIdentity) -> tuple[dict | None, s
     return None, "unmatched"
 
 
+COMMON_FALLBACK_SCOPE = {"path": "sys-wiki/aidp", "recursive": False, "security_domain": "work", "customer_scope": "common"}
+
+
+def namespace_owner(registry: dict, repo_root: Path, project: Path) -> dict | None:
+    """A session opened inside the knowledge repo's own customer folder (e.g. sys-wiki/aidp/<customer>)
+    borrows the read scopes of the one connected project that writes there. Ambiguous → None.
+    `repo_root` is the session's own checkout of the knowledge repo (primary, worktree)."""
+    try:
+        relative = project.expanduser().resolve().relative_to(repo_root.resolve()).as_posix()
+    except (OSError, ValueError):
+        return None
+    owners = [entry for entry in registry["projects"]
+              if entry.get("connection_status") == "connected" and entry.get("canonical_write_target")
+              and (relative == entry["canonical_write_target"] or relative.startswith(entry["canonical_write_target"] + "/"))]
+    scopes = {json.dumps(entry.get("read_scopes"), sort_keys=True) for entry in owners}
+    return owners[0] if owners and len(scopes) == 1 else None
+
+
+def common_workspace_entry() -> dict:
+    """2026-11-30: planning/report sessions in a non-Git work folder got no wiki at all (11 of 53
+    golden prompts errored). They get AIDP common knowledge only — never a customer scope."""
+    return {"id": "local/non-git-workspace", "canonical_remote": None, "remote_aliases": [], "local_aliases": [],
+            "connection_status": "common-only", "lifecycle": "active", "project_kind": "managed-project",
+            "security_domain": "work", "wiki_namespace": None, "retrieval_profile": "common-only",
+            "classification_reason": "Non-Git working folder; common AIDP knowledge only.",
+            "customer_scope": "common", "canonical_write_target": None,
+            "read_scopes": [dict(COMMON_FALLBACK_SCOPE)], "manual_read_bindings": [],
+            "retrieval": {"max_documents": 4, "max_total_bytes": 80000, "allowed_statuses": ["canonical"]}}
+
+
 def resolve(project: Path, wiki_root: str | None = None) -> dict:
     root = find_wiki_root(wiki_root)
     registry = load_registry(root)
-    identity = git_identity(project)
+    try:
+        identity = git_identity(project)
+    except ContextError:
+        requested = project.expanduser().resolve()
+        # Opt-in by the knowledge owner: registry defaults.non_git_common = true.
+        if registry["schema_version"] != 2 or not requested.is_dir() or registry.get("defaults", {}).get("non_git_common") is not True:
+            raise
+        base = {"project_path": str(requested), "git_root": str(requested), "git_common_dir": None, "remotes": [],
+                "normalized_remotes": [], "wiki_root": str(root), "managed": False,
+                "matched_by": "non-git-common", "repo_state": None}
+        return resolve_v2(base, common_workspace_entry(), root)
     entry, matched_by = resolve_entry(registry, identity)
+    if entry is not None and registry["schema_version"] == 2 and entry.get("project_kind") == "knowledge-self":
+        owner = namespace_owner(registry, identity.git_root, project)
+        if owner is not None:
+            entry, matched_by = {**owner, "canonical_write_target": None}, f"knowledge-folder:{owner['id']}"
     base = {
         "project_path": str(identity.project_path),
         "git_root": str(identity.git_root),
@@ -396,6 +440,58 @@ def knowledge_warnings(rejected: list[dict]) -> list[str]:
 def record_first_key(document: dict) -> tuple:
     """Durable knowledge outranks dated records; within each partition keep the score order."""
     return (document.get("type") == "record", -document["score"], document["bytes"], document["relative_path"])
+
+
+WIKILINK_RE = re.compile(r"\[\[([^\]\n]{1,300})\]\]")
+CONTINUATION_RE = re.compile(r"이어서|이어가|계속|다시|지난번|저번|아까|어제|진행\s*중|진행상황|어디까지|남은|follow[- ]?up|continue|resume", re.I)
+
+
+def hangul_bigrams(value: str) -> set[str]:
+    """Syllable bigrams of Hangul runs, so 품목사전 still reaches 품목맵핑사전 through 품목·사전.
+
+    A jamo-normalised variant (ㅔ=ㅐ, finals dropped) was measured on the golden set 2026-11-30
+    and lost recall (0.372 → 0.354); observed misspellings go through QUERY_SYNONYMS instead.
+    """
+    grams: set[str] = set()
+    for run in re.findall(r"[가-힣]{2,}", value):
+        grams.update(run[i:i + 2] for i in range(len(run) - 1))
+    return grams
+
+
+def fuzzy_score(query_grams: set[str], title: str, aliases: list[str], body_grams: set[str]) -> int:
+    """Bounded partial credit for near-miss Korean spellings; never outranks an exact concept match.
+
+    Weights measured on the golden set 2026-11-30 (6/2 → recall 0.372; 12/2 → 0.336 and it let
+    "송장등록취소" reach a "송장 등록" alias). Known misspellings belong in QUERY_SYNONYMS instead.
+    """
+    if len(query_grams) < 2:
+        return 0
+    head = hangul_bigrams(" ".join([title, *aliases]))
+    head_hits = len(query_grams & head)
+    body_hits = len(query_grams & body_grams)
+    return min(40, head_hits * 6) + min(20, body_hits * 2)
+
+
+# Common misspellings seen in real prompts → the spelling the notes use. Expanded into the query
+# before matching; extend only from observed misses (golden-set or session evidence).
+QUERY_SYNONYMS = {"홈텍스": "홈택스", "세금게산서": "세금계산서", "현금영수중": "현금영수증"}
+
+
+def expand_query(query: str) -> str:
+    extra = [right for wrong, right in QUERY_SYNONYMS.items() if wrong in query and right not in query]
+    return f"{query} {' '.join(extra)}" if extra else query
+
+
+def interleaved_key(continuation: bool):
+    """2026-11-30: one ranking for knowledge and records. The old knowledge-first partition filled
+    every slot before a record was considered, so the record of the very work being continued never
+    surfaced (0 of 343 injected documents were records). Records still respect max_records."""
+    def key(document: dict) -> tuple:
+        score = document["score"]
+        if continuation and document.get("type") == "record":
+            score += 30
+        return (-score, document.get("type") == "record", document["bytes"], document["relative_path"])
+    return key
 
 
 def matched_intents(policy: dict, query: str) -> tuple[list[str], set[str]]:
@@ -861,7 +957,7 @@ def doctor(project: Path, wiki_root: str | None = None) -> dict:
     if result.get("registry_schema_version") == 2:
         route = routed_v2(result, "")
         return {**route, "healthy": route.get("mode") == "wiki-bounded",
-                "status": "healthy" if route.get("mode") == "wiki-bounded" and not route.get("rejected") else "degraded",
+                "status": "healthy" if route.get("mode") == "wiki-bounded" and not route.get("rejected") and not route.get("stale") else "degraded",
                 "checks": [{"name": "scoped-routing", "ok": route.get("mode") == "wiki-bounded"}]}
     checks = []
     route = None
@@ -1190,7 +1286,9 @@ def scoped_document(path: Path, root: Path, scope: dict, today: dt.date, *, manu
     except ValueError:
         return False, "invalid review/verification date", metadata, body
     if review < today:
-        return False, f"overdue:{review}", metadata, body
+        # 2026-11-30: an overdue review date is a freshness label, not a reason to hide the note.
+        # Old knowledge is still the context of the work; the route marks it so the agent checks it.
+        return True, f"overdue:{review}", metadata, body
     return True, "explicit-manual-read" if manual else "canonical-current", metadata, body
 
 
@@ -1326,6 +1424,7 @@ def routed_v2(resolved: dict, query: str) -> dict:
     root = Path(resolved["wiki_root"])
     entry = resolved["project"]
     policy = entry["retrieval"]
+    query = expand_query(query)
     max_documents = policy.get("max_documents", 4)
     max_records = policy.get("max_records", 1)
     max_bytes = policy.get("max_total_bytes", 80000)
@@ -1335,6 +1434,9 @@ def routed_v2(resolved: dict, query: str) -> dict:
     contract = knowledge_contract(root)
     rejected, ranked, eligible, id_paths = [], [], {}, {}
     spacing = spacing_terms(query)
+    query_grams = hangul_bigrams(query[:2000])
+    continuation = bool(CONTINUATION_RE.search(query))
+    stale: list[dict] = []
     scopes = [(s, False) for s in entry["read_scopes"]] + [(s, True) for s in entry["manual_read_bindings"]]
     seen = set()
     for scope, manual in scopes:
@@ -1359,6 +1461,9 @@ def routed_v2(resolved: dict, query: str) -> dict:
             if not ok:
                 rejected.append({"path": rel, "reason": reason})
                 continue
+            review_overdue = reason.startswith("overdue:")
+            if review_overdue:
+                stale.append({"path": rel, "reason": reason})
             source = source_reference_health(path, resolved)
             if source["missing_commits"] or source["missing_paths"]:
                 rejected.append({"path": rel, "reason": "invalid-source-ref"})
@@ -1389,12 +1494,27 @@ def routed_v2(resolved: dict, query: str) -> dict:
             specific = sum(1 for term in phrases if len(term) >= 6)
             score = len(overlap) * 10 + min(2, len(phrases)) * 10 + min(2, specific) * 30 + (30 if intent else 0)
             score += min(2, len(alias_matches)) * 30 + min(2, len(tag_matches)) * 20
+            # Fuzzy credit rescues near-miss spellings (홈텍스→홈택스). Alone it needs a strong
+            # title/alias overlap, not one common bigram. Golden-set measured 2026-11-30: blocking it
+            # whenever an exact match exists cut recall 0.372 → 0.327, so it stays additive.
+            fuzzy = fuzzy_score(query_grams, metadata["title"], aliases, hangul_bigrams(body[:20000]))
+            if fuzzy >= 24 or (fuzzy and score):
+                score += fuzzy
+            else:
+                fuzzy = 0
             reasons = (["query-overlap"] if overlap else []) + (["spacing-phrase"] if phrases else [])
             reasons += (["alias-match"] if alias_matches else []) + (["tag-match"] if tag_matches else []) + (["intent-route"] if intent else [])
+            reasons += ["fuzzy-hangul"] if fuzzy else []
             document.update(bytes=path.stat().st_size, score=score, matched_terms=overlap[:12],
                             matched_aliases=alias_matches, matched_tags=tag_matches, matched_phrases=phrases,
                             selection_reasons=reasons)
-            eligible[rel] = {"document": document, "related": related}
+            if review_overdue:
+                document["freshness"] = reason
+            elif not manual:
+                document["freshness"] = "current"
+            wikilinks = {match.split("|", 1)[0].split("#", 1)[0].strip()
+                         for match in WIKILINK_RE.findall(body[:200000])} if not manual else set()
+            eligible[rel] = {"document": document, "related": related, "wikilinks": wikilinks}
             if score:
                 ranked.append(document)
     duplicate_ids = {key for key, paths in id_paths.items() if len(paths) > 1}
@@ -1451,8 +1571,30 @@ def routed_v2(resolved: dict, query: str) -> dict:
         selected_records += document.get("type") == "record"
         return True
 
-    # Knowledge first: a matching lesson/runbook/domain note is never displaced by a dated record.
-    for document in sorted(ranked, key=record_first_key):
+    # 2026-11-30 graph spread: a note linked (related ids or body wikilinks, either direction) to
+    # strong direct matches inherits part of their score, so the neighbourhood of the work comes
+    # along. One hop of personalised-PageRank-style propagation inside already-eligible notes only.
+    by_rel = {rel: item["document"] for rel, item in eligible.items()}
+    rel_by_id = {item["document"]["id"]: rel for rel, item in eligible.items()}
+    neighbours: dict[str, set[str]] = {}
+    for rel, item in eligible.items():
+        if item["document"]["corpus"] != "canonical":
+            continue
+        links = {rel_by_id[i] for i in item["related"] if i in rel_by_id}
+        links |= {target + ".md" for target in item.get("wikilinks", ()) if target + ".md" in by_rel}
+        for other in links - {rel}:
+            neighbours.setdefault(rel, set()).add(other)
+            neighbours.setdefault(other, set()).add(rel)
+    # Measured 2026-11-30: adding neighbour score to the main ranking displaced direct matches
+    # (golden recall 0.363 → 0.336), so neighbours only break ties among already-matching notes.
+    seeds_ranked = sorted((d for d in ranked if d["score"] >= 40), key=lambda d: -d["score"])[:4]
+    near = {other for seed in seeds_ranked for other in neighbours.get(seed["relative_path"], ())}
+    for document in ranked:
+        if document["relative_path"] in near and document["score"]:
+            document["score"] += 5
+            document["selection_reasons"] = [*document["selection_reasons"], "graph-neighbour"]
+    # One ranking for knowledge and records; records still capped by max_records.
+    for document in sorted(ranked, key=interleaved_key(continuation)):
         select(document)
     # Direct evidence always gets first use of the budget. Never recurse or follow paths.
     by_id = {item["document"]["id"]: item["document"] for item in eligible.values()
@@ -1476,10 +1618,11 @@ def routed_v2(resolved: dict, query: str) -> dict:
                 break
     return {**resolved, "index_document": None, "navigation": navigation, "query_documents": selected, "documents": selected,
             "index_counts_toward_document_limit": False, "query": query, "matched_intents": intents,
-            "selected_bytes": used, "rejected": rejected, "warnings": knowledge_warnings(rejected),
+            "selected_bytes": used, "rejected": rejected, "stale": stale,
+            "warnings": knowledge_warnings(rejected + stale),
             "route_reason": "bounded scoped retrieval" if selected else "no relevant current document; use repository context",
-            "knowledge_health": {"status": "degraded" if rejected else "healthy", "rejected_count": len(rejected),
-                                 "rejected_reasons": rejection_counts(rejected)}}
+            "knowledge_health": {"status": "degraded" if rejected or stale else "healthy", "rejected_count": len(rejected),
+                                 "stale_count": len(stale), "rejected_reasons": rejection_counts(rejected + stale)}}
 
 
 def main() -> int:

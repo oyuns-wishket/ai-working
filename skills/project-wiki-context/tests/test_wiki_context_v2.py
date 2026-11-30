@@ -85,6 +85,43 @@ class V2Tests(unittest.TestCase):
     def selected(self, result):
         return {d["relative_path"] for d in result.get("query_documents", [])}
 
+    def test_non_git_folder_reads_common_only_when_owner_opts_in(self):
+        folder = self.base / "planning"
+        folder.mkdir()
+        note(self.root / "sys-wiki/aidp/common-rule.md", "shipping", customer="common")
+        self.add_note("rules.md", "shipping")
+        with self.assertRaises(M.ContextError):
+            M.resolve(folder, str(self.root))
+        self.registry["defaults"]["non_git_common"] = True
+        self.save()
+        result = M.routed_documents(M.resolve(folder, str(self.root)), "shipping")
+        self.assertEqual(result["matched_by"], "non-git-common")
+        # Customer notes never reach a folder that has no project identity.
+        self.assertEqual(self.selected(result), {"sys-wiki/aidp/common-rule.md"})
+
+    def test_knowledge_repo_customer_folder_borrows_its_single_owner_scope(self):
+        wiki_repo = self.base / "wiki-checkout"
+        subprocess.run(["git", "init", str(wiki_repo)], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(wiki_repo), "remote", "add", "origin", "https://example.invalid/me/wiki"], check=True)
+        (wiki_repo / "sys-wiki/aidp/alpha").mkdir(parents=True)
+        self.registry["projects"].append({"id": "example.invalid/me/wiki", "canonical_remote": "https://example.invalid/me/wiki",
+            "remote_aliases": [], "local_aliases": [], "connection_status": "excluded", "project_kind": "knowledge-self",
+            "wiki_namespace": None, "security_domain": "work/tooling", "customer_scope": "common",
+            "canonical_write_target": None, "read_scopes": [], "manual_read_bindings": []})
+        self.add_note("rules.md", "shipping")
+        self.save()
+        result = M.routed_documents(M.resolve(wiki_repo / "sys-wiki/aidp/alpha", str(self.root)), "shipping")
+        self.assertTrue(result["matched_by"].startswith("knowledge-folder:"))
+        self.assertIsNone(result["project"]["canonical_write_target"])
+        self.assertIn("sys-wiki/aidp/alpha/rules.md", self.selected(result))
+        self.assertEqual(M.resolve(wiki_repo, str(self.root))["mode"], "repo-only")
+        # Two owners with different scopes for one folder stay ambiguous → repo-only.
+        other = dict(self.entry, id="example.invalid/team/other", canonical_remote="https://example.invalid/team/other",
+                     read_scopes=self.entry["read_scopes"][:1])
+        self.registry["projects"].append(other)
+        self.save()
+        self.assertEqual(M.resolve(wiki_repo / "sys-wiki/aidp/alpha", str(self.root))["mode"], "repo-only")
+
     def test_defaults_merge_and_customer_isolation(self):
         note(self.root / "sys-wiki/aidp/alpha/rules.md")
         note(self.root / "sys-wiki/aidp/beta/rules.md", customer="beta")
@@ -433,7 +470,9 @@ class V2Tests(unittest.TestCase):
         self.assertFalse(self.route("task")["documents"])
         self.add_note("dispatch.md", aliases=["송장 등록", "송장등록"])
         document = self.route("송장등록")["documents"][0]
-        self.assertEqual(document["score"], 30)
+        # One alias credit (30) plus bounded near-spelling credit; duplicate aliases add nothing.
+        expected = 30 + M.fuzzy_score(M.hangul_bigrams("송장등록"), "dispatch", ["송장 등록", "송장등록"], M.hangul_bigrams("unrelated detail"))
+        self.assertEqual(document["score"], expected)
         self.assertEqual(len(document["matched_aliases"]), 1)
 
     def test_block_search_metadata_rejects_nonstring_scalars(self):
@@ -468,33 +507,62 @@ class V2Tests(unittest.TestCase):
         result = self.route("이게 뭐였더라?? 발주수신허용메일?")
         self.assertEqual(result["documents"][0]["relative_path"], "sys-wiki/aidp/alpha/procurement/mail-flow.md")
 
-    def test_records_take_only_leftover_slots_capped_by_max_records(self):
+    def test_records_compete_by_score_and_stay_capped_by_max_records(self):
+        # 2026-11-30: records used to wait behind every knowledge note and never surfaced.
         self.entry["retrieval"] = {"max_documents": 4}
         for index in range(4):
             self.add_note(f"2026-01-0{index + 1}-review.md", "shipping review", aliases=["shipping"], doc_type="record")
         self.add_note("rules.md", "shipping rules")
         self.add_note("checklist.md", "shipping checklist", doc_type="runbook")
-        result = self.route()
-        types = [d["type"] for d in result["documents"]]
-        self.assertEqual(types[:2], ["domain", "runbook"])
-        self.assertEqual(types.count("record"), 1)
-        self.assertEqual(len(types), 3)
+        types = [d["type"] for d in self.route()["documents"]]
+        self.assertEqual(sorted(types), ["domain", "record", "runbook"])
         self.entry["retrieval"] = {"max_documents": 4, "max_records": 0}
-        self.assertEqual([d["type"] for d in self.route()["documents"]], ["domain", "runbook"])
+        self.assertEqual(sorted(d["type"] for d in self.route()["documents"]), ["domain", "runbook"])
         self.entry["retrieval"] = {"max_documents": 4, "max_records": 2}
         self.assertEqual([d["type"] for d in self.route()["documents"]].count("record"), 2)
         self.assertFalse(self.route("unrelated-topic")["documents"])
 
-    def test_matching_lesson_is_never_displaced_by_higher_scoring_records(self):
-        for index in range(3):
-            self.add_note(f"2026-02-0{index + 1}-meeting.md", "shipping shipping", aliases=["shipping"], tags=["shipping"], doc_type="record")
+    def test_higher_scoring_record_ranks_by_score_and_continuation_prefers_records(self):
+        self.add_note("2026-02-01-meeting.md", "shipping shipping", aliases=["shipping"], tags=["shipping"], doc_type="record")
         self.add_note("lesson.md", "shipping", doc_type="lesson")
+        self.assertEqual([d["type"] for d in self.route()["documents"]], ["record", "lesson"])
+        self.add_note("2026-02-01-meeting.md", "shipping", doc_type="record")
+        self.assertEqual(self.route("shipping")["documents"][0]["type"], "lesson")
+        self.assertEqual(self.route("shipping 이어서")["documents"][0]["type"], "record")
+
+    def test_overdue_note_is_returned_with_freshness_label(self):
+        self.add_note("old.md", "shipping", review="2026-06-01")
         result = self.route()
-        self.assertEqual(result["documents"][0]["type"], "lesson")
-        self.assertGreater(result["documents"][1]["score"], result["documents"][0]["score"])
-        self.assertEqual([d["type"] for d in result["documents"]], ["lesson", "record"])
-        for document in result["documents"]:
-            self.assertIn("type", document)
+        self.assertEqual(result["documents"][0]["freshness"], "overdue:2026-06-01")
+        self.assertEqual(result["stale"], [{"path": "sys-wiki/aidp/alpha/old.md", "reason": "overdue:2026-06-01"}])
+        self.assertEqual(result["knowledge_health"]["status"], "degraded")
+
+    def test_near_spelling_matches_without_exact_terms(self):
+        self.add_note("hometax.md", "홈택스 봇 장애와 자가복구 기준", aliases=["홈택스 봇 장애"])
+        # Observed misspelling is expanded to the notes' spelling before matching.
+        document = self.route("홈텍스 봇 왜 불안해")["documents"][0]
+        self.assertEqual(document["relative_path"], "sys-wiki/aidp/alpha/hometax.md")
+        # 품목사전 vs 품목맵핑사전: a note that already shares a word (견적) is lifted above one
+        # that shares only that word; two common bigrams alone never surface a note.
+        self.add_note("item-map.md", "견적 품목맵핑사전 운영 기준")
+        self.add_note("quote.md", "견적 운영 기준")
+        documents = self.route("견적 나가면 품목사전에도 반영되나")["documents"]
+        self.assertEqual(documents[0]["relative_path"], "sys-wiki/aidp/alpha/item-map.md")
+        self.assertIn("fuzzy-hangul", documents[0]["selection_reasons"])
+        self.add_note("other.md", "택배 운영")
+        self.assertNotIn("sys-wiki/aidp/alpha/other.md", self.selected(self.route("홈텍스 봇 왜 불안해")))
+
+    def test_graph_neighbour_breaks_ties_but_never_injects_unmatched_notes(self):
+        self.entry["retrieval"] = {"max_documents": 4}
+        self.add_note("seed.md", "shipping shipping rules", aliases=["shipping"])
+        self.add_note("a.md", "shipping", note_id="KB-A")
+        self.add_note("b.md", "shipping", note_id="KB-B", related=["KB-SEED"])
+        self.add_note("c.md", "unrelated", note_id="KB-C", related=["KB-SEED"])
+        result = self.route()
+        paths = [d["relative_path"].split("/")[-1] for d in result["documents"]]
+        self.assertLess(paths.index("b.md"), paths.index("a.md"))
+        self.assertIn("graph-neighbour", next(d for d in result["documents"] if d["id"] == "KB-B")["selection_reasons"])
+        self.assertNotIn("graph-neighbour", next((d for d in result["documents"] if d["id"] == "KB-C"), {"selection_reasons": []})["selection_reasons"])
 
     def test_related_record_respects_max_records_cap(self):
         self.entry["retrieval"] = {"max_documents": 4, "max_records": 1}
@@ -513,9 +581,10 @@ class V2Tests(unittest.TestCase):
         broken = self.add_note("broken.md")
         broken.write_text(broken.read_text().replace("user-confirmation:2026-01-01", "repo:team/product@deadbeef/missing.py"))
         result = self.route()
+        # Overdue notes stay retrievable (with a freshness label) but are still reported.
         self.assertEqual(result["warnings"][0], "knowledge degraded: 3 documents rejected (invalid-source-ref 1, overdue 1, provisional 1)")
-        self.assertEqual(sorted(result["warnings"][1:]), sorted(f"{r['path']}: {r['reason']}" for r in result["rejected"]))
-        self.assertEqual(result["knowledge_health"], {"status": "degraded", "rejected_count": 3,
+        self.assertEqual(sorted(result["warnings"][1:]), sorted(f"{r['path']}: {r['reason']}" for r in result["rejected"] + result["stale"]))
+        self.assertEqual(result["knowledge_health"], {"status": "degraded", "rejected_count": 2, "stale_count": 1,
                                                       "rejected_reasons": {"invalid-source-ref": 1, "overdue": 1, "provisional": 1}})
         self.assertNotIn("alpha/rules.md", " ".join(result["warnings"]))
         doctor = M.doctor(self.repo, str(self.root))
