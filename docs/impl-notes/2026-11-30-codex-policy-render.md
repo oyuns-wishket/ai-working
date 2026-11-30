@@ -57,6 +57,18 @@
 - `python3 scripts/public_audit.py --history` → pass after the scrub. Results of the live install and CI are in the
   follow-up section.
 
+## Live install on the first Mac (2026-11-30)
+- `render_instructions.py global/CLAUDE.md ~/.codex/AGENTS.md apply`: the symlink became a generated file. The
+  previous link was backed up under `~/.claude/backups/ai-working-<ts>/.codex/`. Only this target was applied,
+  because a full bootstrap would also have installed another session's uncommitted hook change.
+- The Flowpass Codex installer moved from 1.7.0 to 1.9.23 and reported `연결 확인 성공`. Afterwards `global/CLAUDE.md`
+  is unchanged, `~/.codex/AGENTS.md` has one Flowpass block after the managed block, and `--status` reports
+  `= 생성됨`.
+- The Flowpass installer also adds a Codex `SessionStart` record (`codex-session-start.sh`, background self-update).
+  `--status` then reported the Codex hook manifest as stale and a rerun would have rewritten it. Records are now
+  compared per event as a set, so the existing order and another installer's records count as current. A bootstrap
+  test covers this.
+
 ## Follow-ups
 - Other Macs: after `git pull` (history was rewritten, so use `git fetch && git reset --keep origin/main` on a clean
   checkout), run `./bootstrap.sh`. The symlink becomes a generated file.

@@ -216,3 +216,17 @@ test("codex policy is generated so another installer's block never reaches the c
   assert.equal(fs.readFileSync(canonical, "utf8"), before)
   fs.rmSync(target, { recursive: true, force: true })
 })
+
+test("another installer's hook record does not make the manifest look stale", () => {
+  const target = fs.mkdtempSync(path.join(os.tmpdir(), "ai-working-hook-order-"))
+  run(target)
+  const file = path.join(target, ".codex", "hooks.json")
+  const config = JSON.parse(fs.readFileSync(file, "utf8"))
+  const theirs = { matcher: "startup", hooks: [{ type: "command", command: "sh '/opt/other/session-start.sh'", async: true, timeout: 30 }] }
+  config.hooks.SessionStart.unshift(theirs)
+  fs.writeFileSync(file, JSON.stringify(config, null, 2) + "\n")
+  assert.match(run(target, "--status"), /점검 완료/)
+  assert.match(run(target), /변경 0개/)
+  assert.ok(hookCommands(JSON.parse(fs.readFileSync(file, "utf8"))).includes(theirs.hooks[0].command))
+  fs.rmSync(target, { recursive: true, force: true })
+})

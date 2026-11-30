@@ -239,11 +239,15 @@ current.hooks = hooks
 process.stdout.write(`${JSON.stringify(current, null, 2)}\n`)
 NODE
 }
+hook_set(){
+  node -e 'const canon=v=>Array.isArray(v)?`[${v.map(canon).join(",")}]`:v&&typeof v==="object"?`{${Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+canon(v[k])).join(",")}}`:JSON.stringify(v);let c;try{c=JSON.parse(process.argv[1])}catch{process.exit(0)};const h=c.hooks;if(h&&typeof h==="object")for(const e of Object.keys(h))if(Array.isArray(h[e]))h[e]=h[e].map(canon).sort();process.stdout.write(canon(c))' "$1"
+}
 sync_hook_manifest(){
   local source="$1" target="$2" label="$3" rendered current_norm backup; [ -f "$source" ] || return
   rendered="$(render_hook_config "$target" "$source" "$label")"
-  current_norm="$(node -e 'const fs=require("fs");try{process.stdout.write(JSON.stringify(JSON.parse(fs.readFileSync(process.argv[1],"utf8")),null,2)+"\n")}catch{}' "$target")"
-  if [ "$current_norm" = "$rendered" ]; then say "$c_skip" "  = $label hook manifest 최신"; ok=$((ok+1)); return; fi
+  # Other installers (e.g. Flowpass) append their own records; the order of records within an event is not ours to fix.
+  current_norm="$(hook_set "$(cat "$target" 2>/dev/null || true)")"
+  if [ "$current_norm" = "$(hook_set "$rendered")" ]; then say "$c_skip" "  = $label hook manifest 최신"; ok=$((ok+1)); return; fi
   if [ "$STATUS" = 1 ]; then say "$c_warn" "  ! $label hook manifest 갱신 필요"; problems=$((problems+1)); return; fi
   record_change "  → $label hook manifest 교체 병합"; [ "$DRY" = 1 ] && return
   mkdir -p "$(dirname "$target")"; if [ -f "$target" ]; then backup="$(backup_path "$target").pre-hook-sync"; mkdir -p "$(dirname "$backup")"; cp "$target" "$backup"; fi
