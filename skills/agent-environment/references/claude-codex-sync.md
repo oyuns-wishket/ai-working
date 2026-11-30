@@ -4,7 +4,7 @@
 
 | Concern | Canonical source | Claude resolution | Codex resolution |
 |---|---|---|---|
-| Personal global policy | `global/CLAUDE.md` | marker-managed import in `~/.claude/CLAUDE.md` | `~/.codex/AGENTS.md` symlink |
+| Personal global policy | `global/CLAUDE.md` | marker-managed import in `~/.claude/CLAUDE.md` | `~/.codex/AGENTS.md` generated managed block |
 | Reusable workflow | `skills/<name>/SKILL.md` | `~/.claude/skills/<name>` per-skill symlink | `~/.agents/skills/<name>` per-skill symlink to the same source |
 | Workspace/repo guidance | repository `AGENTS.md` / `CLAUDE.md` | native `CLAUDE.md` loading | native `AGENTS.md`; Codex fallback recognizes `CLAUDE.md` where configured |
 | Hooks, permissions, credentials | local machine configuration | Claude-specific | Codex-specific |
@@ -33,7 +33,7 @@ Resolve `AI_WORKING_ROOT` from the installed skill symlink or the current checko
 ## What bootstrap restores
 
 - Claude's marker-managed global-rule import.
-- Codex `~/.codex/AGENTS.md` → `global/CLAUDE.md`.
+- Codex `~/.codex/AGENTS.md` is a real file whose first block is generated from `global/CLAUDE.md` (`scripts/render_instructions.py`). Content outside that block, such as the Flowpass installer's `<!-- flowpass:start -->` block, is preserved. Never symlink it back: installers that append blocks would write into the public repository.
 - Every source skill individually linked into `~/.claude/skills/` and `~/.agents/skills/`. `link_skill` never touches a destination that resolves to the same physical path as the source.
 - Workspace guidance declared in `manifest.json`.
 - One shared governance manifest rendered for both platforms, with provider event adapters.

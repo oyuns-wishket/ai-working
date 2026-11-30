@@ -14,7 +14,7 @@
 
 ## 공통 SSOT
 
-- 공개 저장소 `ai-working`이 규칙·skill·hook의 유일한 정본이다. `manifest.json`과 bootstrap이 Claude(`~/.claude/CLAUDE.md` import)·Codex(`~/.codex/AGENTS.md`)와 workspace 규칙·skills·hooks를 연결한다. 에이전트 홈·프로젝트에 복사본을 두지 않고, 설치·hook 동작은 현재 구현으로 확인한다.
+- 공개 저장소 `ai-working`이 규칙·skill·hook의 유일한 정본이다. `manifest.json`과 bootstrap이 Claude(`~/.claude/CLAUDE.md` import)·Codex(`~/.codex/AGENTS.md` 생성 블록)와 workspace 규칙·skills·hooks를 연결한다. 에이전트 홈·프로젝트에 손으로 고친 복사본을 두지 않는다. Codex 파일의 관리 블록은 bootstrap만 다시 쓰고, 블록 밖은 Flowpass 같은 다른 설치기가 관리한다. 설치·hook 동작은 현재 구현으로 확인한다.
 - 규칙은 전역 → 워크스페이스(`workspaces/project-root/`) → 프로젝트 세 층이고 뒤 층이 구체화한다. 에이전트 행동 규칙은 전역에, 프로젝트 본문에는 스택·명령·도메인·인프라 같은 고유 사실만 둔다.
 - 프로젝트 본문은 두 에이전트가 읽는 루트 `AGENTS.md` 하나다. `CLAUDE.md`는 `@AGENTS.md`(또는 같은 파일 symlink)이고 본문 안에 `@path` import를 쓰지 않는다. Codex는 `.claude/rules/`를 자동 로드하지 않으므로 그곳에는 경로 한정·대형 규칙만 두고 본문에 언제 읽을지 적는다. 새 프로젝트는 `templates/project-CLAUDE.md`를 따른다.
 - Hooks는 `global/governance-hooks.json` 하나로 양쪽에 설치되고 동작은 `docs/hook-behavior.md`가 소유한다. hook 통과나 marker는 승인 증거가 아니며, hook이 막은 작업은 우회하지 않고 승인 범위를 확인한다.

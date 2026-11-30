@@ -21,6 +21,15 @@ function memoryPath(target) {
   return path.join(target, ".claude", "projects", slug, "memory")
 }
 
+function assertRenderedCodexPolicy(target) {
+  const file = path.join(target, ".codex", "AGENTS.md")
+  assert.equal(fs.lstatSync(file).isSymbolicLink(), false)
+  const text = fs.readFileSync(file, "utf8")
+  assert.ok(text.includes(fs.readFileSync(path.join(repo, "global", "CLAUDE.md"), "utf8").trimEnd()))
+  assert.match(text, /^<!-- BEGIN AI-WORKING GLOBAL \(auto/)
+  return text
+}
+
 function hookCommands(config) {
   const result = []
   const walk = value => {
@@ -46,7 +55,7 @@ test("empty home supports dry-run and the full idempotent lifecycle", () => {
   run(target)
   run(target, "--status")
   assert.match(run(target), /변경 0개/)
-  assert.equal(fs.readlinkSync(path.join(target, ".codex", "AGENTS.md")), path.join(repo, "global", "CLAUDE.md"))
+  assertRenderedCodexPolicy(target)
   assert.equal(fs.lstatSync(memoryPath(target)).isDirectory(), true)
   const claude = JSON.parse(fs.readFileSync(path.join(target, '.claude/settings.json')))
   const codex = JSON.parse(fs.readFileSync(path.join(target, '.codex/hooks.json')))
@@ -127,7 +136,8 @@ test("public-only bootstrap migrates legacy managed state and is idempotent", ()
 
   run(target)
 
-  assert.equal(fs.readlinkSync(path.join(target, ".codex", "AGENTS.md")), path.join(repo, "global", "CLAUDE.md"))
+  assertRenderedCodexPolicy(target)
+  assert.equal(fs.readFileSync(path.join(legacy, "global", "AI-WORKING.md"), "utf8"), "legacy\n")
   assert.equal(fs.readlinkSync(path.join(target, ".claude", "skills", "dev-protocol")), path.join(repo, "skills", "dev-protocol"))
   assert.equal(fs.readlinkSync(path.join(target, ".agents", "skills", "dev-protocol")), path.join(repo, "skills", "dev-protocol"))
   assert.equal(fs.existsSync(path.join(target, ".claude", "skills", "stale-skill")), false)
@@ -180,4 +190,29 @@ test('malformed existing configuration aborts before any installation writes', t
   assert.equal(fs.readFileSync(file, 'utf8'), '{"env":{"KEEP":"value"}, invalid')
   assert.deepEqual(fs.readdirSync(target), ['.claude'])
   assert.deepEqual(fs.readdirSync(path.join(target, '.claude')), ['settings.json'])
+})
+
+test("codex policy is generated so another installer's block never reaches the canonical file", () => {
+  const target = fs.mkdtempSync(path.join(os.tmpdir(), "ai-working-render-"))
+  const canonical = path.join(repo, "global", "CLAUDE.md")
+  const before = fs.readFileSync(canonical, "utf8")
+  fs.mkdirSync(path.join(target, ".codex"), { recursive: true })
+  fs.symlinkSync(canonical, path.join(target, ".codex", "AGENTS.md"))
+  run(target)
+  const file = path.join(target, ".codex", "AGENTS.md")
+  assertRenderedCodexPolicy(target)
+  // Another installer appends its own marked block the way the Flowpass Codex installer does.
+  const flowpass = "<!-- flowpass:start · installer -->\n## Flowpass\n- rule\n<!-- flowpass:end -->\n"
+  fs.appendFileSync(file, flowpass)
+  assert.match(run(target, "--status"), /점검 완료/)
+  assert.match(run(target), /변경 0개/)
+  assert.ok(fs.readFileSync(file, "utf8").endsWith(flowpass))
+  // A stale managed block is replaced in place; the other block survives once.
+  fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/sha256:[0-9a-f]+/, "sha256:stale").replace("## ", "## STALE "))
+  run(target)
+  const text = assertRenderedCodexPolicy(target)
+  assert.equal(text.split("flowpass:start").length - 1, 1)
+  assert.doesNotMatch(text, /STALE/)
+  assert.equal(fs.readFileSync(canonical, "utf8"), before)
+  fs.rmSync(target, { recursive: true, force: true })
 })

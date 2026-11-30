@@ -41,7 +41,7 @@ For multiple Macs, discover the current and remote device roles, reachable hosts
 ## Verify shared rules and skills
 
 - Claude `~/.claude/CLAUDE.md` has a marker-managed native import of `global/CLAUDE.md`; unrelated wrapper content is preserved.
-- Codex `~/.codex/AGENTS.md` links to that same file. Removing OMC does not require removing Claude's native import wrapper.
+- Codex `~/.codex/AGENTS.md` carries the same file as a generated managed block (installer blocks outside it are kept). Removing OMC does not require removing Claude's native import wrapper.
 - Both home skill directories resolve each shared skill to the same whole source directory, including references/scripts.
 - Run `bootstrap.sh --status`. For changed hooks, verify native trust and lifecycle behavior as described in the shared-environment reference. Never claim an existing session has reloaded based only on filesystem checks.
 

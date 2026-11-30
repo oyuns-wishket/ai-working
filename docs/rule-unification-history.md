@@ -10,7 +10,7 @@ Claude Code와 Codex가 **같은 규칙을 같은 순서로** 읽게 만든 개�
 
    | 층 | 정본 | Claude 진입 | Codex 진입 |
    |---|---|---|---|
-   | 전역 | `global/CLAUDE.md` | `~/.claude/CLAUDE.md`가 `@` import | `~/.codex/AGENTS.md` symlink |
+   | 전역 | `global/CLAUDE.md` | `~/.claude/CLAUDE.md`가 `@` import | `~/.codex/AGENTS.md` 생성 관리 블록(2026-11-30, 이전엔 symlink) |
    | workspace | `workspaces/project-root/CLAUDE.md` | `<workspace>/CLAUDE.md` symlink | `<workspace>/AGENTS.md` symlink + root marker |
    | 프로젝트 | 각 repo의 루트 본문 하나 | `CLAUDE.md` | `AGENTS.md` |
 

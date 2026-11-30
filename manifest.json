@@ -5,8 +5,8 @@
     {
       "repo": "global/CLAUDE.md",
       "target": "~/.codex/AGENTS.md",
-      "type": "file",
-      "note": "Claude와 Codex가 동일한 글로벌 규칙을 읽는다."
+      "type": "render",
+      "note": "Claude와 Codex가 동일한 글로벌 규칙을 읽는다. Codex 파일은 관리 블록으로 생성하고 블록 밖(Flowpass 등 다른 설치기 블록)은 보존한다."
     },
     {
       "repo": "workspaces/project-root/CLAUDE.md",

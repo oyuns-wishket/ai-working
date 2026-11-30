@@ -72,6 +72,19 @@ do_link(){
   mkdir -p "$(dirname "$dst")"; if [ -e "$dst" ] || [ -L "$dst" ]; then backup_move "$dst" >/dev/null; fi; ln -s "$src" "$dst"
 }
 
+# Codex has no @import: its global file is generated from the canonical body (scripts/render_instructions.py).
+# A symlink would let other installers (Flowpass) write their blocks into this public repository.
+do_render(){
+  local src="$1" target="$2" dst result backup; dst="$(target_path "$target")"
+  if [ ! -f "$src" ]; then say "$c_err" "  ✗ 원본 없음: $src"; problems=$((problems+1)); return; fi
+  result="$(python3 "$REPO_DIR/scripts/render_instructions.py" "$src" "$dst" check)"
+  if [ "$result" = same ]; then say "$c_skip" "  = 생성됨: $target"; ok=$((ok+1)); return; fi
+  if [ "$STATUS" = 1 ]; then say "$c_warn" "  ! 생성본 갱신 필요: $target"; problems=$((problems+1)); return; fi
+  record_change "  → 생성: $target (관리 블록만 갱신, 블록 밖 내용 보존)"; [ "$DRY" = 1 ] && return
+  if [ -e "$dst" ] || [ -L "$dst" ]; then backup="$(backup_path "$dst").pre-render"; mkdir -p "$(dirname "$backup")"; cp -P "$dst" "$backup"; fi
+  python3 "$REPO_DIR/scripts/render_instructions.py" "$src" "$dst" apply >/dev/null
+}
+
 remove_marker_block(){
   local file="$1" marker="$2" begin end; begin="<!-- BEGIN $marker (auto) -->"; end="<!-- END $marker (auto) -->"
   grep -qF "$begin" "$file" 2>/dev/null || return 0
@@ -134,7 +147,7 @@ records_for_manifest(){
 }
 say "$c_act" "▶ ai-working public SSOT 적용  (repo: $REPO_DIR / target: $TARGET_ROOT)"
 [ "$DRY" = 1 ] && say "$c_warn" "  [DRY-RUN] 실제 변경 없음"; [ "$STATUS" = 1 ] && say "$c_warn" "  [STATUS] 점검만"
-while IFS=$'\t' read -r kind a b c; do [ -z "${kind:-}" ] && continue; case "$kind" in L) do_link "$a" "$b" ;; I) do_import "$a" "$b" "$c" ;; esac; done <<< "$(records_for_manifest)"
+while IFS=$'\t' read -r kind a b c; do [ -z "${kind:-}" ] && continue; case "$kind" in L) if [ "$c" = render ]; then do_render "$a" "$b"; else do_link "$a" "$b"; fi ;; I) do_import "$a" "$b" "$c" ;; esac; done <<< "$(records_for_manifest)"
 ensure_local_memory
 
 is_managed_skill_target(){ case "$1" in */ai-working/skills/*|*/ai-working/private/skills/*|*/ai-working-private/skills/*|*/wishket-working/skills/*|*/claude-skills-kit/skills/*) return 0 ;; *) return 1 ;; esac; }
