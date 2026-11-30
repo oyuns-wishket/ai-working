@@ -93,16 +93,22 @@ function summary(file) {
   } catch { return ''; }
 }
 const root = routed.wiki_root || '';
+// 2026-11-30: each line says why it was picked and how fresh it is; a record line is "the work in
+// progress" so the agent can continue it instead of starting over.
+const WHY = { 'alias-match': '별칭', 'tag-match': '태그', 'intent-route': '업무 경로', 'spacing-phrase': '구절',
+  'query-overlap': '단어', 'fuzzy-hangul': '유사 표기', 'graph-neighbour': '연결 문서', 'related-one-hop': '연결 문서' };
 const lines = fresh.map((d) => {
   const where = d.read_mode === 'sections' && Array.isArray(d.sections) && d.sections.length
     ? ` (lines ${d.sections.map((s) => `${s.line_start}-${s.line_end}`).join(', ')})` : '';
-  const kind = d.corpus === 'manual' ? '내 메모' : (d.type || 'note');
+  const kind = d.corpus === 'manual' ? '내 메모' : (d.type === 'record' ? '진행 기록' : (d.type || 'note'));
   const file = path.join(root, d.relative_path);
   const gist = summary(file);
-  return `- ${d.title} [${kind}]${gist ? ` — ${gist}` : ''}\n  ${file}${where}`;
+  const why = [...new Set((d.selection_reasons || []).map((r) => WHY[r]).filter(Boolean))].slice(0, 3).join('·');
+  const stale = String(d.freshness || '').startsWith('overdue:') ? ` ⚠검토기한 ${d.freshness.slice(8)} 지남` : '';
+  return `- ${d.title} [${kind}${why ? ` · ${why}` : ''}${stale}]${gist ? ` — ${gist}` : ''}\n  ${file}${where}`;
 });
 const trace = routed.retrieval_feedback?.trace_id;
-let text = `[wiki 관련 문서] 이 프로젝트 wiki에서 요청과 맞는 문서입니다. 요약을 보고 관련 있는 문서는 설계·구현 결정 전에 Read로 읽으세요(sections 범위만). 사용자에게 되묻기 전에 아래 요약에 답이 있는지 먼저 확인합니다. 관련 없으면 무시하고, 현재 코드·migration·운영 증거와 다르면 코드를 따릅니다.\n${lines.join('\n')}`;
+let text = `[wiki 관련 문서] 이 작업과 이어지는 기존 맥락입니다. 관련 있는 문서는 설계·구현 결정 전에 Read로 읽고, [진행 기록]은 이전 작업의 결정·남은 일을 이어받는 데 씁니다. 사용자에게 되묻기 전에 여기 답이 있는지 먼저 봅니다. 검토기한이 지난 문서는 현재 코드·운영 증거로 확인하고, 코드와 다르면 코드를 따릅니다.\n${lines.join('\n')}`;
 if (trace) text += `\n(trace ${trace} — 완료 보고 때 실제로 쓴 문서는 used, 안 쓴 건 not_used로 retrieval_feedback.py feedback 마감)`;
 if (Buffer.byteLength(text) > MAX_CONTEXT_BYTES) text = Buffer.from(text).subarray(0, MAX_CONTEXT_BYTES).toString('utf8').replace(/\uFFFD$/, '');
 console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: text } }));

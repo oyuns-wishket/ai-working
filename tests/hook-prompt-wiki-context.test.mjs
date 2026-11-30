@@ -76,8 +76,20 @@ test("each document line carries the note's own summary so relevance is visible 
   const text = JSON.parse(run(home, { prompt: "이카운트 컷오버 최종 보고 정리해줘", cwd: "/p", session_id: "s6" })).hookSpecificOutput.additionalContext
   assert.match(text, /GJ 규칙 \[domain\] — 세금계산서는 종사업장 번호로 발행한다\./)
   assert.match(text, /메모 \[내 메모\] — 가{150,159}…/)
-  assert.match(text, /설계·구현 결정 전에 Read로 읽으세요/)
+  assert.match(text, /설계·구현 결정 전에 Read로 읽고/)
   fs.rmSync(home, { recursive: true, force: true }); fs.rmSync(wiki, { recursive: true, force: true })
+})
+
+test("lines name why a note was picked, mark in-progress records and overdue review dates", () => {
+  const home = fixture({ ...routed, documents: [
+    { relative_path: "sys-wiki/aidp/gj/2026-11-10-meeting.md", title: "11-10 회의", type: "record", score: 90,
+      selection_reasons: ["alias-match", "query-overlap"], freshness: "current" },
+    { relative_path: "sys-wiki/aidp/gj/old.md", title: "옛 기준", type: "domain", score: 60,
+      selection_reasons: ["fuzzy-hangul"], freshness: "overdue:2026-11-24" }] })
+  const text = JSON.parse(run(home, { prompt: "이카운트 컷오버 최종 보고 이어서 정리해줘", cwd: "/p", session_id: "s9" })).hookSpecificOutput.additionalContext
+  assert.match(text, /11-10 회의 \[진행 기록 · 별칭·단어\]/)
+  assert.match(text, /옛 기준 \[domain · 유사 표기 ⚠검토기한 2026-11-24 지남\]/)
+  fs.rmSync(home, { recursive: true, force: true })
 })
 
 test("a multi-session lane prompt is routed by its task section, not its boilerplate", () => {

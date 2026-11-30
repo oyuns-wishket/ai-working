@@ -49,6 +49,11 @@ issues (`#1754`) is enriched with up to three issue titles from `gh issue view` 
 injected; the summary lets the agent judge relevance and open only what the task needs before deciding. Documents
 already suggested in the same session are skipped, so follow-up prompts stay silent unless the topic changes.
 
+Since 2026-11-30 each line also names why the note was picked (별칭·태그·업무 경로·구절·단어·유사 표기·연결 문서), shows
+`[진행 기록]` for a `type: record` note (the work in progress to continue) and `⚠검토기한 <date> 지남` for an overdue note
+that is still served. Non-Git work folders read common AIDP knowledge when the wiki owner opts in, and sessions inside the
+knowledge repository's customer folder read that customer's scope; see the registry contract.
+
 The hook is silent for prompts shorter than 12 characters, slash commands, system-generated turns (background task
 notifications, cross-session messages, interruption notices — `UserPromptSubmit` fires for those too), unconnected or unhealthy projects, and
 resolver failures or timeouts (4 seconds). `AI_WORKING_PROMPT_WIKI=0` disables it. Session state lives in
