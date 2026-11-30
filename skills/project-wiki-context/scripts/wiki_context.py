@@ -261,7 +261,14 @@ def namespace_owner(registry: dict, repo_root: Path, project: Path) -> dict | No
               if entry.get("connection_status") == "connected" and entry.get("canonical_write_target")
               and (relative == entry["canonical_write_target"] or relative.startswith(entry["canonical_write_target"] + "/"))]
     scopes = {json.dumps(entry.get("read_scopes"), sort_keys=True) for entry in owners}
-    return owners[0] if owners and len(scopes) == 1 else None
+    if not owners or len(scopes) != 1:
+        return None
+    # Borrow only the shared canonical read scopes. Personal manual bindings belong to one
+    # project's sessions and are never lent (they also differ between owners of one folder).
+    owner = sorted(owners, key=lambda entry: entry["id"])[0]
+    return {**owner, "canonical_write_target": None, "manual_read_bindings": [],
+            "retrieval": {**owner.get("retrieval", {}), "intent_routes": {}, "pinned": []}
+            if len({json.dumps(e.get("retrieval", {}), sort_keys=True) for e in owners}) != 1 else owner.get("retrieval", {})}
 
 
 def common_workspace_entry() -> dict:
@@ -288,13 +295,14 @@ def resolve(project: Path, wiki_root: str | None = None) -> dict:
             raise
         base = {"project_path": str(requested), "git_root": str(requested), "git_common_dir": None, "remotes": [],
                 "normalized_remotes": [], "wiki_root": str(root), "managed": False,
-                "matched_by": "non-git-common", "repo_state": None}
+                "matched_by": "non-git-common", "repo_state": None, "source_repo_available": False}
         return resolve_v2(base, common_workspace_entry(), root)
     entry, matched_by = resolve_entry(registry, identity)
+    borrowed = False
     if entry is not None and registry["schema_version"] == 2 and entry.get("project_kind") == "knowledge-self":
         owner = namespace_owner(registry, identity.git_root, project)
         if owner is not None:
-            entry, matched_by = {**owner, "canonical_write_target": None}, f"knowledge-folder:{owner['id']}"
+            entry, matched_by, borrowed = owner, f"knowledge-folder:{owner['id']}", True
     base = {
         "project_path": str(identity.project_path),
         "git_root": str(identity.git_root),
@@ -306,6 +314,8 @@ def resolve(project: Path, wiki_root: str | None = None) -> dict:
         "matched_by": matched_by,
         "repo_state": repository_state(identity),
     }
+    if borrowed:
+        base["source_repo_available"] = False
     if entry is None:
         return {**base, "mode": "repo-only", "reason": "registry entry not found"}
     if registry["schema_version"] == 2:
@@ -426,15 +436,21 @@ def rejection_counts(rejected: list[dict]) -> dict[str, int]:
     return dict(sorted(counts.items(), key=lambda item: (-item[1], item[0])))
 
 
-def knowledge_warnings(rejected: list[dict]) -> list[str]:
-    """Human-readable lines: one summary plus one line per rejected document."""
-    if not rejected:
+def knowledge_warnings(rejected: list[dict], stale: list[dict] | None = None) -> list[str]:
+    """Human-readable lines: one summary plus one line per rejected or stale document.
+    Stale (overdue) notes are still served, so they are counted apart from rejections."""
+    stale = stale or []
+    if not rejected and not stale:
         return []
-    counts = rejection_counts(rejected)
-    summary = ", ".join(f"{category} {count}" for category, count in counts.items())
-    noun = "document" if len(rejected) == 1 else "documents"
-    return [f"knowledge degraded: {len(rejected)} {noun} rejected ({summary})",
-            *(f"{row.get('path')}: {row.get('reason')}" for row in rejected)]
+    parts = []
+    if rejected:
+        counts = rejection_counts(rejected)
+        summary = ", ".join(f"{category} {count}" for category, count in counts.items())
+        parts.append(f"{len(rejected)} {'document' if len(rejected) == 1 else 'documents'} rejected ({summary})")
+    if stale:
+        parts.append(f"{len(stale)} overdue {'document' if len(stale) == 1 else 'documents'} served with a freshness label")
+    return [f"knowledge degraded: {'; '.join(parts)}",
+            *(f"{row.get('path')}: {row.get('reason')}" for row in [*rejected, *stale])]
 
 
 def record_first_key(document: dict) -> tuple:
@@ -443,7 +459,22 @@ def record_first_key(document: dict) -> tuple:
 
 
 WIKILINK_RE = re.compile(r"\[\[([^\]\n]{1,300})\]\]")
-CONTINUATION_RE = re.compile(r"이어서|이어가|계속|다시|지난번|저번|아까|어제|진행\s*중|진행상황|어디까지|남은|follow[- ]?up|continue|resume", re.I)
+# Words that mean "continue earlier work". Generic 다시/계속/남은 were dropped after review: they appear
+# in ordinary requests ("다시 확인해줘") and let weak records displace knowledge.
+CONTINUATION_RE = re.compile(r"이어서|이어가|이어\s*하|지난번|저번에|어디까지|진행\s*상황|하던\s*거|하던\s*작업|follow[- ]?up|resume", re.I)
+CONTINUATION_BONUS = 30
+
+
+# Bigrams of request verbs/endings ("확인해줘", "반영하고") carry no topic; without this list a
+# generic prompt crossed the hook's score floor through fuzzy credit alone (review 2026-11-30).
+STOP_BIGRAMS = frozenset({"해줘", "해주", "주세", "세요", "하고", "하는", "해서", "해요", "하면", "하게", "합니", "니다",
+    "있어", "있는", "없어", "없는", "되나", "되는", "됐어", "인지", "건지", "확인", "반영", "부탁", "다시", "그거", "이거",
+    "저거", "지금", "어떻", "떻게", "에서", "으로", "까지", "부터", "에도", "이랑", "랑은", "하자", "할게", "봐줘", "줘서"})
+
+
+# Trailing verb/particle syllables: a bigram that ends in one of these straddles a word and its
+# ending ("확인하"→"인하", "반영해"→"영해") and names no topic.
+ENDING_SYLLABLES = frozenset("하해했함한할돼되된될요줘주며고서도은는이가을를에의로와과랑")
 
 
 def hangul_bigrams(value: str) -> set[str]:
@@ -455,7 +486,7 @@ def hangul_bigrams(value: str) -> set[str]:
     grams: set[str] = set()
     for run in re.findall(r"[가-힣]{2,}", value):
         grams.update(run[i:i + 2] for i in range(len(run) - 1))
-    return grams
+    return {gram for gram in grams - STOP_BIGRAMS if gram[1] not in ENDING_SYLLABLES}
 
 
 def fuzzy_score(query_grams: set[str], title: str, aliases: list[str], body_grams: set[str]) -> int:
@@ -487,10 +518,7 @@ def interleaved_key(continuation: bool):
     every slot before a record was considered, so the record of the very work being continued never
     surfaced (0 of 343 injected documents were records). Records still respect max_records."""
     def key(document: dict) -> tuple:
-        score = document["score"]
-        if continuation and document.get("type") == "record":
-            score += 30
-        return (-score, document.get("type") == "record", document["bytes"], document["relative_path"])
+        return (-document["score"], document.get("type") == "record", document["bytes"], document["relative_path"])
     return key
 
 
@@ -608,6 +636,11 @@ def blob_ids(git_root: Path, names: list[str]) -> dict[str, str | None]:
 
 
 def source_reference_health(path: Path, resolved: dict) -> dict:
+    if resolved.get("source_repo_available") is False:
+        # Borrowed scope (knowledge-folder session): the owner's code repo is not this checkout,
+        # so repo:<sha> refs cannot be checked here. Report unverified instead of invalid.
+        return {"checked": 0, "missing_commits": 0, "missing_paths": 0, "non_ancestor_commits": 0,
+                "changed_paths": 0, "details": [], "unverified": True}
     aliases = set(resolved["project"].get("local_aliases", []))
     aliases.add(Path(resolved["git_root"]).name)
     project_id = resolved["project"].get("id", "")
@@ -1445,7 +1478,7 @@ def routed_v2(resolved: dict, query: str) -> dict:
         except (ValueError, OSError) as error:
             raise ContextError(f"invalid scoped directories: {error}") from error
         paths = [root / scope["path"]] if manual else sorted(path for parent in parents for path in parent.glob("*.md"))
-        if not manual:
+        if not manual and resolved.get("source_repo_available") is not False:
             prefetch_source_objects(paths, resolved)
         for path in paths:
             if path in seen:
@@ -1462,8 +1495,6 @@ def routed_v2(resolved: dict, query: str) -> dict:
                 rejected.append({"path": rel, "reason": reason})
                 continue
             review_overdue = reason.startswith("overdue:")
-            if review_overdue:
-                stale.append({"path": rel, "reason": reason})
             source = source_reference_health(path, resolved)
             if source["missing_commits"] or source["missing_paths"]:
                 rejected.append({"path": rel, "reason": "invalid-source-ref"})
@@ -1508,8 +1539,13 @@ def routed_v2(resolved: dict, query: str) -> dict:
             document.update(bytes=path.stat().st_size, score=score, matched_terms=overlap[:12],
                             matched_aliases=alias_matches, matched_tags=tag_matches, matched_phrases=phrases,
                             selection_reasons=reasons)
+            if continuation and document.get("type") == "record" and score:
+                # Reflected in the returned score so the hook's floor sees the same order.
+                document["score"] = score = score + CONTINUATION_BONUS
+                document["selection_reasons"] = [*reasons, "continuation"]
             if review_overdue:
                 document["freshness"] = reason
+                stale.append({"path": rel, "reason": reason})
             elif not manual:
                 document["freshness"] = "current"
             wikilinks = {match.split("|", 1)[0].split("#", 1)[0].strip()
@@ -1574,12 +1610,11 @@ def routed_v2(resolved: dict, query: str) -> dict:
     # 2026-11-30 graph spread: a note linked (related ids or body wikilinks, either direction) to
     # strong direct matches inherits part of their score, so the neighbourhood of the work comes
     # along. One hop of personalised-PageRank-style propagation inside already-eligible notes only.
-    by_rel = {rel: item["document"] for rel, item in eligible.items()}
-    rel_by_id = {item["document"]["id"]: rel for rel, item in eligible.items()}
+    canonical = {rel: item for rel, item in eligible.items() if item["document"]["corpus"] == "canonical"}
+    by_rel = {rel: item["document"] for rel, item in canonical.items()}
+    rel_by_id = {item["document"]["id"]: rel for rel, item in canonical.items()}
     neighbours: dict[str, set[str]] = {}
-    for rel, item in eligible.items():
-        if item["document"]["corpus"] != "canonical":
-            continue
+    for rel, item in canonical.items():
         links = {rel_by_id[i] for i in item["related"] if i in rel_by_id}
         links |= {target + ".md" for target in item.get("wikilinks", ()) if target + ".md" in by_rel}
         for other in links - {rel}:
@@ -1590,7 +1625,7 @@ def routed_v2(resolved: dict, query: str) -> dict:
     seeds_ranked = sorted((d for d in ranked if d["score"] >= 40), key=lambda d: -d["score"])[:4]
     near = {other for seed in seeds_ranked for other in neighbours.get(seed["relative_path"], ())}
     for document in ranked:
-        if document["relative_path"] in near and document["score"]:
+        if document["relative_path"] in near and document["score"] >= 40:
             document["score"] += 5
             document["selection_reasons"] = [*document["selection_reasons"], "graph-neighbour"]
     # One ranking for knowledge and records; records still capped by max_records.
@@ -1619,10 +1654,11 @@ def routed_v2(resolved: dict, query: str) -> dict:
     return {**resolved, "index_document": None, "navigation": navigation, "query_documents": selected, "documents": selected,
             "index_counts_toward_document_limit": False, "query": query, "matched_intents": intents,
             "selected_bytes": used, "rejected": rejected, "stale": stale,
-            "warnings": knowledge_warnings(rejected + stale),
+            "warnings": knowledge_warnings(rejected, stale),
             "route_reason": "bounded scoped retrieval" if selected else "no relevant current document; use repository context",
             "knowledge_health": {"status": "degraded" if rejected or stale else "healthy", "rejected_count": len(rejected),
-                                 "stale_count": len(stale), "rejected_reasons": rejection_counts(rejected + stale)}}
+                                 "stale_count": len(stale), "rejected_reasons": rejection_counts(rejected),
+                                 "stale_reasons": rejection_counts(stale)}}
 
 
 def main() -> int:

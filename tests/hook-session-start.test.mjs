@@ -275,7 +275,7 @@ test("degraded connected knowledge prints one count-only status line", t => {
   canonicalNote(path.join(wiki, "sys-wiki", "aidp", "alpha", "draft-topic.md"), { status: "provisional" })
   const context = setup.run()
   // Overdue notes are still served with a freshness label, so they are counted apart from exclusions.
-  assert.match(context, /\[wiki 상태\] 정본 1건 제외 · 검토기한 지남 1건\(표시 후 제공\) \(overdue 1 · provisional 1\) — 위키 점검\(lint\) 권장/)
+  assert.match(context, /\[wiki 상태\] 정본 1건 제외 \(provisional 1\) · 검토기한 지남 1건\(표시 후 제공\) — 위키 점검\(lint\) 권장/)
   assert.doesNotMatch(context, /expired-secret-topic|draft-topic|sys-wiki/)
   assert.doesNotMatch(context, /wiki 미연결/)
 })
