@@ -5,7 +5,7 @@ The reader supports two layouts. V1 reads `<registry-root>/registry/project-regi
 ## Identity
 
 - Optional owner opt-in `defaults.non_git_common: true`: a non-Git working folder resolves to AIDP common knowledge only (`matched_by: non-git-common`), never to a customer scope.
-- A session inside the knowledge repository's own customer folder borrows the read scopes of the single connected project whose `canonical_write_target` contains it (`matched_by: knowledge-folder:<id>`, write target cleared). Several owners with different scopes stay repo-only.
+- A session inside the knowledge repository's own customer folder borrows the canonical read scopes of the connected project whose `canonical_write_target` contains it (`matched_by: knowledge-folder:<id>`). The write target and manual bindings are never lent; repo source refs are reported unverified (`source_health.unverified`) instead of invalid because the owner's code is not this checkout. Several owners with different read scopes stay repo-only.
 
 - `id` is a normalized credential-free remote identity: lowercase host plus repository path without `.git`.
 - Match `canonical_remote` first, then `remote_aliases`.
@@ -24,7 +24,7 @@ Every discovered canonical remote must have exactly one registry entry or an exp
 ## Retrieval safety
 
 - Default allowed status: `canonical`.
-- Reject invalid/missing frontmatter, paths outside the registered namespace, and symlink escapes. Overdue documents (`review_by` before today) stay eligible with `freshness: overdue:<date>` and are listed in `stale` (2026-11-30: hiding them removed current work context; the label asks for verification instead).
+- Reject invalid/missing frontmatter, paths outside the registered namespace, and symlink escapes. In V2, overdue documents (`review_by` before today) stay eligible with `freshness: overdue:<date>` and are listed in `stale` (2026-11-30: hiding them removed current work context; the label asks for verification instead). V1 still rejects them.
 - Always exclude `raw/`, `derived/`, `.runtime/`, `omc-inbox/`, and `wiki/80-observations/` from ordinary retrieval.
 - Enforce registry `max_documents` and `max_total_bytes`.
 - `max_records` (0..4, default 1) caps `type: record` notes (dated meeting/design/review records) per route. Knowledge

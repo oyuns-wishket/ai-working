@@ -47,7 +47,7 @@ $wiki"
     [ -n "$connected" ] && out="$out
 $connected"
     # Connected but degraded: one summary line, counts only (no document paths in the session context).
-    degraded="$(printf '%s' "$doctor_json" | jq -r 'select(.mode=="wiki-bounded" and .knowledge_health.status=="degraded") | "[wiki 상태] 정본 \(.knowledge_health.rejected_count // ((.rejected // []) | length))건 제외\(if (.knowledge_health.stale_count // 0) > 0 then " · 검토기한 지남 \(.knowledge_health.stale_count)건(표시 후 제공)" else "" end) (\([(.knowledge_health.rejected_reasons // {}) | to_entries[] | "\(.key) \(.value)"] | join(" · "))) — 위키 점검(lint) 권장"' 2>/dev/null)"
+    degraded="$(printf '%s' "$doctor_json" | jq -r 'select(.mode=="wiki-bounded" and .knowledge_health.status=="degraded") | "[wiki 상태] \([(if (.knowledge_health.rejected_count // ((.rejected // []) | length)) > 0 then "정본 \(.knowledge_health.rejected_count // ((.rejected // []) | length))건 제외 (\([(.knowledge_health.rejected_reasons // {}) | to_entries[] | "\(.key) \(.value)"] | join(" · ")))" else empty end), (if (.knowledge_health.stale_count // 0) > 0 then "검토기한 지남 \(.knowledge_health.stale_count)건(표시 후 제공)" else empty end)] | join(" · ")) — 위키 점검(lint) 권장"' 2>/dev/null)"
     [ -n "$degraded" ] && out="$out
 $degraded"
     # Unclosed retrieval traces from the last 14 days (machine-local state, no project or query content).

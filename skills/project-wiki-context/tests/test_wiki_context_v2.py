@@ -109,11 +109,21 @@ class V2Tests(unittest.TestCase):
             "wiki_namespace": None, "security_domain": "work/tooling", "customer_scope": "common",
             "canonical_write_target": None, "read_scopes": [], "manual_read_bindings": []})
         self.add_note("rules.md", "shipping")
+        # A code-repo source ref cannot be checked from the wiki checkout; it must not be judged invalid.
+        coded = self.add_note("coded.md", "shipping")
+        coded.write_text(coded.read_text().replace("user-confirmation:2026-01-01", "repo:product@deadbeef/app.py"))
+        manual = self.root / "my-wiki/private.md"
+        note(manual, "shipping", note_id="KB-PRIVATE", status="draft")
+        self.entry["manual_read_bindings"] = [{"id": "KB-PRIVATE", "path": "my-wiki/private.md", "security_domain": "work", "customer_scope": "alpha"}]
         self.save()
         result = M.routed_documents(M.resolve(wiki_repo / "sys-wiki/aidp/alpha", str(self.root)), "shipping")
         self.assertTrue(result["matched_by"].startswith("knowledge-folder:"))
         self.assertIsNone(result["project"]["canonical_write_target"])
+        self.assertEqual(result["project"]["manual_read_bindings"], [])
+        self.assertNotIn("invalid-source-ref", result["knowledge_health"]["rejected_reasons"])
+        self.assertNotIn("my-wiki/private.md", {d["relative_path"] for d in result["documents"]})
         self.assertIn("sys-wiki/aidp/alpha/rules.md", self.selected(result))
+        self.entry["manual_read_bindings"] = []
         self.assertEqual(M.resolve(wiki_repo, str(self.root))["mode"], "repo-only")
         # Two owners with different scopes for one folder stay ambiguous → repo-only.
         other = dict(self.entry, id="example.invalid/team/other", canonical_remote="https://example.invalid/team/other",
@@ -528,7 +538,12 @@ class V2Tests(unittest.TestCase):
         self.assertEqual([d["type"] for d in self.route()["documents"]], ["record", "lesson"])
         self.add_note("2026-02-01-meeting.md", "shipping", doc_type="record")
         self.assertEqual(self.route("shipping")["documents"][0]["type"], "lesson")
-        self.assertEqual(self.route("shipping 이어서")["documents"][0]["type"], "record")
+        continued = self.route("shipping 이어서")["documents"][0]
+        self.assertEqual(continued["type"], "record")
+        self.assertIn("continuation", continued["selection_reasons"])
+        self.assertGreaterEqual(continued["score"], M.CONTINUATION_BONUS)
+        # Ordinary "다시 확인" is not a continuation request.
+        self.assertEqual(self.route("shipping 다시 확인해줘")["documents"][0]["type"], "lesson")
 
     def test_overdue_note_is_returned_with_freshness_label(self):
         self.add_note("old.md", "shipping", review="2026-06-01")
@@ -536,6 +551,15 @@ class V2Tests(unittest.TestCase):
         self.assertEqual(result["documents"][0]["freshness"], "overdue:2026-06-01")
         self.assertEqual(result["stale"], [{"path": "sys-wiki/aidp/alpha/old.md", "reason": "overdue:2026-06-01"}])
         self.assertEqual(result["knowledge_health"]["status"], "degraded")
+        self.assertEqual(M.doctor(self.repo, str(self.root))["status"], "degraded")
+
+    def test_overdue_note_with_broken_source_is_rejected_not_stale(self):
+        broken = self.add_note("old.md", "shipping", review="2026-06-01")
+        broken.write_text(broken.read_text().replace("user-confirmation:2026-01-01", "repo:team/product@deadbeef/missing.py"))
+        result = self.route()
+        self.assertEqual(result["stale"], [])
+        self.assertEqual(result["knowledge_health"]["rejected_count"], 1)
+        self.assertFalse(result["documents"])
 
     def test_near_spelling_matches_without_exact_terms(self):
         self.add_note("hometax.md", "홈택스 봇 장애와 자가복구 기준", aliases=["홈택스 봇 장애"])
@@ -552,17 +576,28 @@ class V2Tests(unittest.TestCase):
         self.add_note("other.md", "택배 운영")
         self.assertNotIn("sys-wiki/aidp/alpha/other.md", self.selected(self.route("홈텍스 봇 왜 불안해")))
 
+    def test_generic_request_words_never_reach_the_hook_floor(self):
+        self.add_note("a.md", "다시 확인하고 반영해 주세요 부탁드립니다 확인 절차", aliases=["확인 반영 절차"])
+        self.add_note("b.md", "확인 반영", related=["KB-A"])
+        documents = self.route("다시 확인하고 반영해줘 부탁해요")["documents"]
+        self.assertTrue(all("fuzzy-hangul" not in d["selection_reasons"] for d in documents))
+        self.assertTrue(all("graph-neighbour" not in d["selection_reasons"] for d in documents))
+
     def test_graph_neighbour_breaks_ties_but_never_injects_unmatched_notes(self):
         self.entry["retrieval"] = {"max_documents": 4}
         self.add_note("seed.md", "shipping shipping rules", aliases=["shipping"])
-        self.add_note("a.md", "shipping", note_id="KB-A")
-        self.add_note("b.md", "shipping", note_id="KB-B", related=["KB-SEED"])
+        self.add_note("a.md", "shipping rules", note_id="KB-A", aliases=["shipping"])
+        self.add_note("b.md", "shipping rules", note_id="KB-B", aliases=["shipping"], related=["KB-SEED"])
         self.add_note("c.md", "unrelated", note_id="KB-C", related=["KB-SEED"])
         result = self.route()
         paths = [d["relative_path"].split("/")[-1] for d in result["documents"]]
         self.assertLess(paths.index("b.md"), paths.index("a.md"))
         self.assertIn("graph-neighbour", next(d for d in result["documents"] if d["id"] == "KB-B")["selection_reasons"])
-        self.assertNotIn("graph-neighbour", next((d for d in result["documents"] if d["id"] == "KB-C"), {"selection_reasons": []})["selection_reasons"])
+        # KB-C links to the seed but has no match of its own: the tie-break never brings it in.
+        self.assertNotIn("KB-C", [d["id"] for d in result["documents"] if "related-one-hop" not in d["selection_reasons"]])
+        ids = [d["id"] for d in result["documents"]]
+        self.assertLess(ids.index("KB-B"), ids.index("KB-A"))  # equal match, linked to a top hit
+        self.assertTrue(all("graph-neighbour" not in d["selection_reasons"] for d in result["documents"] if d["id"] == "KB-C"))
 
     def test_related_record_respects_max_records_cap(self):
         self.entry["retrieval"] = {"max_documents": 4, "max_records": 1}
@@ -581,11 +616,13 @@ class V2Tests(unittest.TestCase):
         broken = self.add_note("broken.md")
         broken.write_text(broken.read_text().replace("user-confirmation:2026-01-01", "repo:team/product@deadbeef/missing.py"))
         result = self.route()
-        # Overdue notes stay retrievable (with a freshness label) but are still reported.
-        self.assertEqual(result["warnings"][0], "knowledge degraded: 3 documents rejected (invalid-source-ref 1, overdue 1, provisional 1)")
+        # Overdue notes stay retrievable (with a freshness label) and are counted apart from rejections.
+        self.assertEqual(result["warnings"][0], "knowledge degraded: 2 documents rejected (invalid-source-ref 1, provisional 1); "
+                                                "1 overdue document served with a freshness label")
         self.assertEqual(sorted(result["warnings"][1:]), sorted(f"{r['path']}: {r['reason']}" for r in result["rejected"] + result["stale"]))
         self.assertEqual(result["knowledge_health"], {"status": "degraded", "rejected_count": 2, "stale_count": 1,
-                                                      "rejected_reasons": {"invalid-source-ref": 1, "overdue": 1, "provisional": 1}})
+                                                      "rejected_reasons": {"invalid-source-ref": 1, "provisional": 1},
+                                                      "stale_reasons": {"overdue": 1}})
         self.assertNotIn("alpha/rules.md", " ".join(result["warnings"]))
         doctor = M.doctor(self.repo, str(self.root))
         self.assertEqual(doctor["status"], "degraded")
