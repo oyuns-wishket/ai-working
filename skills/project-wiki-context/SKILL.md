@@ -42,6 +42,6 @@ Report duplicate, stale or conflicting knowledge as read-only findings; diagnosi
 ## Authority and safety
 
 - Current repository and live project-owned infrastructure win when knowledge conflicts.
-- Never read raw, derived, candidate or observation areas during ordinary work. `my-wiki` is read-only and only exact explicit bindings may be read; project tags alone do not authorize access.
+- Never browse raw, derived, candidate or observation areas during ordinary work. When a routed note's summary lacks the figures, wording or decision history a task needs, read that note's own cited sources with `wiki_context.py source --project <repo> --note <path|KB-ID> [--event <id>]`; it accepts only notes this project may read, returns sanitized text fenced as untrusted data, and never lists other raw files. `my-wiki` is read-only and only exact explicit bindings may be read; project tags alone do not authorize access.
 - Never copy secrets, credentials, personal data, or customer-only payloads into output or public Git.
 - Registry edits and wiki proposals are separate writes and require the authorization applicable to their owning repository.

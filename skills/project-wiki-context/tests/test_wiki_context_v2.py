@@ -132,6 +132,24 @@ class V2Tests(unittest.TestCase):
         self.save()
         self.assertEqual(M.resolve(wiki_repo / "sys-wiki/aidp/alpha", str(self.root))["mode"], "repo-only")
 
+    def test_source_reads_only_notes_this_project_may_read(self):
+        helper = self.root / ".system/scripts/read_source.py"
+        helper.parent.mkdir(parents=True, exist_ok=True)
+        helper.write_text("import json,sys; print(json.dumps({'note': sys.argv[sys.argv.index('--note')+1], 'sources': []}))")
+        own = self.add_note("rules.md", "shipping")
+        other = self.root / "sys-wiki/aidp/beta/secret.md"
+        note(other, "shipping", customer="beta")
+        self.save()
+        resolved = M.resolve(self.repo, str(self.root))
+        self.assertTrue(M.read_cited_sources(resolved, str(own))["note"].endswith("alpha/rules.md"))
+        self.assertTrue(M.read_cited_sources(resolved, "KB-RULES")["note"].endswith("alpha/rules.md"))
+        for value in (str(other), "KB-SECRET", str(self.root / "raw/anything.md")):
+            with self.subTest(value=value), self.assertRaises(M.ContextError):
+                M.read_cited_sources(resolved, value)
+        helper.unlink()
+        with self.assertRaises(M.ContextError):
+            M.read_cited_sources(resolved, str(own))
+
     def test_defaults_merge_and_customer_isolation(self):
         note(self.root / "sys-wiki/aidp/alpha/rules.md")
         note(self.root / "sys-wiki/aidp/beta/rules.md", customer="beta")
