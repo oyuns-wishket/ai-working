@@ -108,7 +108,7 @@ const lines = fresh.map((d) => {
   return `- ${d.title} [${kind}${why ? ` · ${why}` : ''}${stale}]${gist ? ` — ${gist}` : ''}\n  ${file}${where}`;
 });
 const trace = routed.retrieval_feedback?.trace_id;
-let text = `[wiki 관련 문서] 이 작업과 이어지는 기존 맥락입니다. 관련 있는 문서는 설계·구현 결정 전에 Read로 읽고, [진행 기록]은 이전 작업의 결정·남은 일을 이어받는 데 씁니다. 사용자에게 되묻기 전에 여기 답이 있는지 먼저 봅니다. 검토기한이 지난 문서는 현재 코드·운영 증거로 확인하고, 코드와 다르면 코드를 따릅니다.\n${lines.join('\n')}`;
+let text = `[wiki 관련 문서] 이 작업과 이어지는 기존 맥락입니다. 관련 있는 문서는 설계·구현 결정 전에 Read로 읽고, [진행 기록]은 이전 작업의 결정·남은 일을 이어받는 데 씁니다. 사용자에게 되묻기 전에 여기 답이 있는지 먼저 봅니다. 검토기한이 지난 문서는 현재 코드·운영 증거로 확인하고, 코드와 다르면 코드를 따릅니다. 요약만으로 부족한 수치·발언·결정 경위는 원문을 봅니다: python3 ~/.claude/skills/project-wiki-context/scripts/wiki_context.py source --note <경로>.\n${lines.join('\n')}`;
 if (trace) text += `\n(trace ${trace} — 완료 보고 때 실제로 쓴 문서는 used, 안 쓴 건 not_used로 retrieval_feedback.py feedback 마감)`;
 if (Buffer.byteLength(text) > MAX_CONTEXT_BYTES) text = Buffer.from(text).subarray(0, MAX_CONTEXT_BYTES).toString('utf8').replace(/\uFFFD$/, '');
 console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: text } }));

@@ -1661,6 +1661,43 @@ def routed_v2(resolved: dict, query: str) -> dict:
                                  "stale_reasons": rejection_counts(stale)}}
 
 
+def read_cited_sources(resolved: dict, note: str, event: str | None = None, max_chars: int = 12000) -> dict:
+    """P2 (2026-12-02): read the raw sources one routed note cites, through the knowledge owner's
+    helper. The note must be a document this project may read (same scope check as route); raw
+    browsing stays impossible because only the note's own source_refs are resolved."""
+    if resolved.get("mode") != "wiki-bounded" or resolved.get("registry_schema_version") != 2:
+        raise ContextError("source reading needs a wiki-bounded v2 project")
+    root = Path(resolved["wiki_root"])
+    helper = root / ".system/scripts/read_source.py"
+    if not helper.is_file():
+        raise ContextError("knowledge owner has no read_source helper")
+    candidate = Path(note).expanduser()
+    path = candidate if candidate.is_absolute() else root / note
+    today = dt.date.today()
+    contract = knowledge_contract(root)
+    allowed = None
+    for scope in resolved["project"]["read_scopes"]:
+        parents = scoped_directories(root, scope, contract)
+        targets = [path] if path.suffix == ".md" else [p for parent in parents for p in parent.glob("*.md")]
+        for target in targets:
+            ok, _reason, metadata, _ = scoped_document(target, root, scope, today, allowed_parents=parents)
+            if ok and (target == path or metadata.get("id") == note):
+                allowed = target.resolve()
+                break
+        if allowed:
+            break
+    if allowed is None:
+        raise ContextError("note is not readable from this project")
+    command = ["python3", str(helper), "--note", str(allowed), "--max-chars", str(max(1000, min(60000, max_chars)))]
+    if event:
+        command += ["--event", event]
+    result = subprocess.run(command, capture_output=True, text=True, timeout=60)
+    try:
+        return json.loads(result.stdout)
+    except json.JSONDecodeError as error:
+        raise ContextError("source helper returned no JSON") from error
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--wiki-root", help="override the context-registry root")
@@ -1669,6 +1706,11 @@ def main() -> int:
     for command in ("resolve", "doctor", "hook"):
         child = subparsers.add_parser(command)
         child.add_argument("--project", default=".")
+    source_parser = subparsers.add_parser("source", help="read the raw sources one readable note cites")
+    source_parser.add_argument("--project", default=".")
+    source_parser.add_argument("--note", required=True, help="sys-wiki path or KB- id from a route result")
+    source_parser.add_argument("--event")
+    source_parser.add_argument("--max-chars", type=int, default=12000)
     route_parser = subparsers.add_parser("route")
     route_parser.add_argument("--project", default=".")
     route_parser.add_argument("--query", required=True)
@@ -1691,6 +1733,8 @@ def main() -> int:
     try:
         if args.command == "resolve":
             value = resolve(Path(args.project), args.wiki_root)
+        elif args.command == "source":
+            value = read_cited_sources(resolve(Path(args.project), args.wiki_root), args.note, args.event, args.max_chars)
         elif args.command == "route":
             value = routed_documents(resolve(Path(args.project), args.wiki_root), args.query)
         elif args.command == "doctor":

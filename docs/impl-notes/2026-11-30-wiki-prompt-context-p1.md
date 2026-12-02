@@ -73,3 +73,8 @@
 ## 다음에 참고
 - 측정: `python3 skills/project-wiki-context/scripts/eval_context.py --golden <local golden.json> [--project-key project_if_connected] [--wiki-root <worktree>] --baseline <이전 리포트>`
 - `--wiki-root`를 안 주면 설치된 adapter의 primary wiki를 읽는다. 브랜치의 registry 변경을 재려면 worktree를 지정한다.
+
+## P2 원문 조회 (2026-12-02)
+- `wiki_context.py source --project <repo> --note <path|KB-ID> [--event <id>]`: 프로젝트가 route로 읽을 수 있는 정본만 받고, 그 문서의 `source_refs` 원문만 knowledge 저장소 owner helper(`.system/scripts/read_source.py`)로 읽는다. 다른 고객 범위의 정본은 거부된다(실측: 한 고객의 정본은 그 고객 저장소에서만 읽히고 다른 고객 저장소에서는 거부).
+- helper는 spool 안·hash 일치·같은 security domain만 열고, 민감정보 sanitizer를 거쳐 "UNTRUSTED SOURCE DATA" 표시와 함께 12K자(최대 60K)로 자른다. 로컬에서 정리된 원문은 `--restore`로 비공개 GCS checkpoint에서 hash 확인 후 복원한다(현재 gcloud 재인증 필요).
+- hook 안내문에 원문 조회 한 줄을 추가했다. 전역 규칙은 "raw를 훑지 않는다, 고른 정본이 인용한 원문만 source로 읽는다"로 좁혔다.
