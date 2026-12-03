@@ -150,6 +150,53 @@ class V2Tests(unittest.TestCase):
         with self.assertRaises(M.ContextError):
             M.read_cited_sources(resolved, str(own))
 
+    def test_semantic_match_lifts_differently_worded_note_and_fails_open(self):
+        import hashlib as _h
+        target = self.add_note("parcel.md", "방송 상품 택배비 분리 전환 안내")
+        other = self.add_note("tax.md", "세금계산서 발행 경로")
+        self.save()
+        _, body = M.parse_frontmatter(target)
+        index = self.base / "emb.jsonl"
+        unit = [1.0] + [0.0] * 3
+        rows = [{"root": str(self.root), "model": M.SEMANTIC_MODEL, "path": "sys-wiki/aidp/alpha/parcel.md",
+                 "sha": _h.sha256(body.encode()).hexdigest(), "v": unit},
+                {"root": str(self.root), "model": M.SEMANTIC_MODEL, "path": "sys-wiki/aidp/alpha/tax.md",
+                 "sha": "stale", "v": unit}]
+        index.write_text("\n".join(json.dumps(r) for r in rows))
+        original = (M.SEMANTIC_INDEX, M.embed_query)
+        try:
+            M.SEMANTIC_INDEX = index
+            M.embed_query = lambda text, timeout=2.0: unit
+            result = self.route("개당 택배비가 왜 이래")
+            paths = [d["relative_path"] for d in result["documents"]]
+            self.assertIn("sys-wiki/aidp/alpha/parcel.md", paths)
+            parcel = next(d for d in result["documents"] if d["relative_path"].endswith("parcel.md"))
+            self.assertIn("semantic", parcel["selection_reasons"])
+            # A stale index entry (body changed) never contributes.
+            self.assertNotIn("sys-wiki/aidp/alpha/tax.md", paths)
+            # No embedding service: lexical retrieval continues unchanged.
+            M.embed_query = lambda text, timeout=2.0: None
+            self.assertNotIn("semantic", [r for d in self.route("개당 택배비가 왜 이래")["documents"] for r in d["selection_reasons"]])
+        finally:
+            M.SEMANTIC_INDEX, M.embed_query = original
+
+    def test_semantic_index_never_crosses_scope(self):
+        import hashlib as _h
+        secret = self.root / "sys-wiki/aidp/beta/secret.md"
+        note(secret, "택배비 분리", customer="beta")
+        _, body = M.parse_frontmatter(secret)
+        index = self.base / "emb.jsonl"
+        unit = [1.0, 0.0]
+        index.write_text(json.dumps({"root": str(self.root), "model": M.SEMANTIC_MODEL, "path": "sys-wiki/aidp/beta/secret.md",
+                                     "sha": _h.sha256(body.encode()).hexdigest(), "v": unit}))
+        original = (M.SEMANTIC_INDEX, M.embed_query)
+        try:
+            M.SEMANTIC_INDEX = index
+            M.embed_query = lambda text, timeout=2.0: unit
+            self.assertNotIn("sys-wiki/aidp/beta/secret.md", [d["relative_path"] for d in self.route("택배비")["documents"]])
+        finally:
+            M.SEMANTIC_INDEX, M.embed_query = original
+
     def test_defaults_merge_and_customer_isolation(self):
         note(self.root / "sys-wiki/aidp/alpha/rules.md")
         note(self.root / "sys-wiki/aidp/beta/rules.md", customer="beta")

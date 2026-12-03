@@ -95,7 +95,7 @@ function summary(file) {
 const root = routed.wiki_root || '';
 // 2026-11-30: each line says why it was picked and how fresh it is; a record line is "the work in
 // progress" so the agent can continue it instead of starting over.
-const WHY = { 'alias-match': '별칭', 'tag-match': '태그', 'intent-route': '업무 경로', 'spacing-phrase': '구절',
+const WHY = { 'alias-match': '별칭', 'tag-match': '태그', 'intent-route': '업무 경로', 'spacing-phrase': '구절', semantic: '의미',
   'query-overlap': '단어', 'fuzzy-hangul': '유사 표기', 'graph-neighbour': '연결 문서', 'related-one-hop': '연결 문서' };
 const lines = fresh.map((d) => {
   const where = d.read_mode === 'sections' && Array.isArray(d.sections) && d.sections.length

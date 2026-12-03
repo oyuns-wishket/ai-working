@@ -50,7 +50,7 @@ injected; the summary lets the agent judge relevance and open only what the task
 already suggested in the same session are skipped, so follow-up prompts stay silent unless the topic changes.
 
 Since 2026-11-30 each line also names why the note was picked (별칭·태그·업무 경로·구절·단어·유사 표기·연결 문서), shows
-`[진행 기록]` for a `type: record` note (the work in progress to continue) and `⚠검토기한 <date> 지남` for an overdue note
+`의미` when the local semantic index matched it, `[진행 기록]` for a `type: record` note (the work in progress to continue) and `⚠검토기한 <date> 지남` for an overdue note
 that is still served. Non-Git work folders read common AIDP knowledge when the wiki owner opts in, and sessions inside the
 knowledge repository's customer folder read that customer's scope; see the registry contract.
 
