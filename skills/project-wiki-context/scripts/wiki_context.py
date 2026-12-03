@@ -7,6 +7,7 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import math
 import os
 import re
 import subprocess
@@ -511,6 +512,46 @@ QUERY_SYNONYMS = {"홈텍스": "홈택스", "세금게산서": "세금계산서"
 def expand_query(query: str) -> str:
     extra = [right for wrong, right in QUERY_SYNONYMS.items() if wrong in query and right not in query]
     return f"{query} {' '.join(extra)}" if extra else query
+
+
+SEMANTIC_MODEL = "bge-m3"
+SEMANTIC_URL = os.environ.get("AI_WORKING_WIKI_EMBED_URL", "http://127.0.0.1:11434/api/embed")
+SEMANTIC_INDEX = Path.home() / ".local/state/ai-working/wiki-embeddings.jsonl"
+SEMANTIC_FLOOR = 0.50   # golden set + blind labels 2026-12-03: .50 > .55 > .60 on useful recall and precision
+SEMANTIC_MAX = 60       # never outranks a strong exact match on its own
+
+
+def embed_query(text: str, timeout: float = 2.0) -> list[float] | None:
+    """Local embedding (Ollama bge-m3). Any failure returns None and retrieval stays lexical."""
+    import urllib.request
+    try:
+        request = urllib.request.Request(SEMANTIC_URL, data=json.dumps({"model": SEMANTIC_MODEL, "input": [text[:2000]]}).encode(),
+                                         headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            vector = json.load(response)["embeddings"][0]
+    except Exception:
+        return None
+    norm = math.sqrt(sum(value * value for value in vector)) or 1.0
+    return [value / norm for value in vector]
+
+
+def load_semantic_index(root: Path, path: Path | None = None) -> dict[str, tuple[str, list[float]]]:
+    """relative_path → (body sha256, unit vector). Entries whose note changed are ignored."""
+    path = path or SEMANTIC_INDEX
+    index: dict[str, tuple[str, list[float]]] = {}
+    try:
+        with path.open(encoding="utf-8") as handle:
+            for line in handle:
+                row = json.loads(line)
+                if row.get("root") == str(root) and row.get("model") == SEMANTIC_MODEL:
+                    index[row["path"]] = (row["sha"], row["v"])
+    except (OSError, ValueError, KeyError):
+        return {}
+    return index
+
+
+def semantic_bonus(similarity: float) -> int:
+    return 0 if similarity < SEMANTIC_FLOOR else min(SEMANTIC_MAX, int((similarity - SEMANTIC_FLOOR) * 300))
 
 
 def interleaved_key(continuation: bool):
@@ -1458,6 +1499,8 @@ def routed_v2(resolved: dict, query: str) -> dict:
     entry = resolved["project"]
     policy = entry["retrieval"]
     query = expand_query(query)
+    semantic_index = load_semantic_index(Path(resolved["wiki_root"]))
+    query_vector = embed_query(query) if semantic_index else None
     max_documents = policy.get("max_documents", 4)
     max_records = policy.get("max_records", 1)
     max_bytes = policy.get("max_total_bytes", 80000)
@@ -1551,6 +1594,16 @@ def routed_v2(resolved: dict, query: str) -> dict:
             wikilinks = {match.split("|", 1)[0].split("#", 1)[0].strip()
                          for match in WIKILINK_RE.findall(body[:200000])} if not manual else set()
             eligible[rel] = {"document": document, "related": related, "wikilinks": wikilinks}
+            entry_vector = semantic_index.get(rel) if query_vector else None
+            if entry_vector and entry_vector[0] == document["body_sha256"]:
+                similarity = sum(a * b for a, b in zip(query_vector, entry_vector[1]))
+                bonus = semantic_bonus(similarity)
+                if bonus:
+                    # 2026-12-03 P6: meaning match for notes worded differently from the prompt
+                    # ("개당 택배비" ↔ "택배비 분리 안내"). Same scope checks already passed above.
+                    document["score"] = score = score + bonus
+                    document["selection_reasons"] = [*document["selection_reasons"], "semantic"]
+                    document["semantic_similarity"] = round(similarity, 3)
             if score:
                 ranked.append(document)
     duplicate_ids = {key for key, paths in id_paths.items() if len(paths) > 1}
