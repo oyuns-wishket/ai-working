@@ -78,3 +78,8 @@
 - `wiki_context.py source --project <repo> --note <path|KB-ID> [--event <id>]`: 프로젝트가 route로 읽을 수 있는 정본만 받고, 그 문서의 `source_refs` 원문만 knowledge 저장소 owner helper(`.system/scripts/read_source.py`)로 읽는다. 다른 고객 범위의 정본은 거부된다(실측: 한 고객의 정본은 그 고객 저장소에서만 읽히고 다른 고객 저장소에서는 거부).
 - helper는 spool 안·hash 일치·같은 security domain만 열고, 민감정보 sanitizer를 거쳐 "UNTRUSTED SOURCE DATA" 표시와 함께 12K자(최대 60K)로 자른다. 로컬에서 정리된 원문은 `--restore`로 비공개 GCS checkpoint에서 hash 확인 후 복원한다(현재 gcloud 재인증 필요).
 - hook 안내문에 원문 조회 한 줄을 추가했다. 전역 규칙은 "raw를 훑지 않는다, 고른 정본이 인용한 원문만 source로 읽는다"로 좁혔다.
+
+## v3 이틀 뒤 재측정 (2026-12-03)
+- 같은 골든셋 53건, 새로 주입된 문서 23건만 같은 방식으로 블라인드 판정(필수 0·유용 6·무관 17)해 기존 라벨에 합쳤다.
+- 필수 recall 0.692 → 0.703, 유용 recall 0.585 → 0.591, precision 0.523 → 0.512, 무관한 문서만 붙은 프롬프트 5 → 4, record 주입 19 → 14, p95 0.91 → 1.04초.
+- 해석: v3 저장 전환과 조각 통합은 검색 결과를 거의 바꾸지 않았다. 지금까지 v3가 쓴 문서 대부분이 기존 문서에 append(249/322)라서, 정답 문서가 여전히 같은 제목·별칭으로만 찾히기 때문이다. 질문과 정답의 표현 차이(예: "개당 택배비" ↔ "택배비 분리 안내")는 문서 저장 품질이 아니라 검색 단계의 의미 매칭 문제로 남는다 → P6 의미 검색 판단 근거. 계획에서 정한 조건(recall < 0.85)은 충족.
