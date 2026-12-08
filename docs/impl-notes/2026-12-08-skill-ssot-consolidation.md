@@ -79,7 +79,13 @@
   - `aidp-ppt-skill`은 등록하지 않았다. "AIDP 덱" 요청을 `aidp-deck-standard`와 똑같이 가져가는데 엔진 · 판형 · 색 체계가 다르다(가로 넘김 귀장 엔진, 1260×709, 상태 4색). 둘 다 두면 같은 요청에 어느 쪽이 뜰지 정해지지 않는다. 쓰려면 둘 중 어느 쪽이 "AIDP 덱"을 맡을지부터 정해야 한다.
 - **MacBook 반영.** 아래 "다음에 참고"의 순서를 스크립트로 올려 MacBook 에서 분리 실행했다(덮개를 닫으면 절전으로 SSH 가 끊기는 장비라서).
   - 첫 실행은 안전장치에서 멈췄다. MacBook 의 main 은 history 정리 전 커밋 8개를 가지고 있어 fast-forward 가 되지 않았고, 그 tree 가 원격 어느 커밋과도 같지 않았다. 확인해 보니 8개 모두 원격에 같은 제목으로 있고, 내용 차이는 원격에서 이미 지운 고객 이름 한 줄(agent-bot 참조 문서)뿐이었다.
-  - 그 차이일 때만 옛 main 을 bundle 로 남기고(`~/.local/state/ai-working/macbook-main-before-scrubbed-history-20261208.bundle`) 원격 main 으로 옮기도록 고쳐 다시 실행했다. 실행 직후 MacBook 이 다시 절전으로 끊겨 결과는 아직 회수하지 못했다. 회수하면 이 절에 적는다.
+  - 그 차이일 때만 옛 main 을 bundle 로 남기고(`~/.local/state/ai-working/macbook-main-before-scrubbed-history-20261208.bundle`) 원격 main 으로 옮기도록 고쳐 다시 실행했다. 2026-12-08 23:47 완료(로그 `/tmp/macbook-ssot-sync.log`):
+  - main 을 원격으로 옮김(옛 main 은 bundle 로 보존), 레지스트리에서 덱 스킬 제거(남은 외부 자산 없음), bootstrap 14건 적용 · 문제 0.
+  - 양쪽 홈의 `aidp-deck-standard` · `fde-screening` · `fde-task-screening` · `work-portfolio`가 정본을 가리킴. 이어서 최신 main(`request-card` 포함)을 당겨 bootstrap 2건 추가 적용.
+  - 덱 자산은 예전 사본에서 복사(로고 · 글꼴 해시 확인), 덱 테스트 15개 통과, 샘플 10장 빌드 2.7 MB.
+  - 스크리닝 번들이 등록되지 않은 장비에서 hook 이 조용히 끝남(종료 코드 0) 확인.
+  - Codex 관리 hook 15개를 신뢰 처리(이전에는 MacBook Codex 에서 한 번도 신뢰된 적이 없어 가드가 돌지 않았다).
+  - MacBook 에만 있는 링크는 손대지 않았다: 예전 팀 저장소(`generate-spec-aidp`, 2026-06)의 스킬 5개가 Claude 카탈로그에만 연결돼 있고(`pscan`은 Mac mini 와 다른 출처), Codex 카탈로그에 Cursor 가 만든 스킬 5개가 실디렉토리로 있으며, 예전 orchestration 플러그인의 에이전트 정의 18개가 남아 있다.
 
 ## 다음에 참고
 - 다른 Mac: pull → 외부 자산 레지스트리에서 덱 스킬 항목 제거 → `./bootstrap.sh` → `setup_assets.py --from <그 장비의 예전 덱 스킬 사본>` → `codex_hook_trust.py --apply` → 새 세션.
