@@ -35,7 +35,7 @@ The earlier location of the deck skill is now only a historical copy. Edit `skil
 Not moved, with the reason:
 
 - Screening bundles (criteria, flow, report engine): private hiring criteria. The local domain repository owns them and the public adapter reaches them through the machine-local registry.
-- Team plugin skills linked from the team marketplace clone: the team owns them. They stay registered as external assets. On 2026-12-08 the clone was updated and `deck-persuasion` (argument tree before slides, usable with any deck skill) was registered. The team's `aidp-ppt-skill` was not registered: it claims the same "AIDP 덱" request as `aidp-deck-standard` with a different engine and look, so registering both would make that request ambiguous.
+- Team plugin skills linked from the team marketplace clone: the team owns them. They stay registered as external assets. On 2026-12-08 the clone was updated and `deck-persuasion` (argument tree before slides, usable with any deck skill) was registered. The team's `aidp-ppt-skill` is not registered: it claims the same "AIDP 덱" request as `aidp-deck-standard` with a different engine and look, and the owner decided on 2026-12-09 that `aidp-deck-standard` owns that request.
 - The team plugin's own copy of `design-workflow`: a separate edition maintained by its maintainers. The two editions are not merged; a rule wanted in both is ported deliberately.
 - Installer-managed skills (the Flowpass plugin) and provider or vendor catalogs: owned by their installers.
 - Project skills under a project's own `.claude/skills` or `.agents/skills`, and operations skills inside a customer repository: project facts stay with the project.

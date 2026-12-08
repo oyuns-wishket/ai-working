@@ -11,6 +11,7 @@
 - Paseo archive resource cleanup is locally installed and verified. SSOT publication authorized; other machines need pull/bootstrap plus explicit plugin installation/reload.
 
 ## Decisions & context
+- Owner's decisions, 2026-12-09: `aidp-deck-standard` owns the "AIDP 덱" request and the team's `aidp-ppt-skill` stays unregistered; the deck design specification stays public in this repository (logo and internal figures remain outside Git).
 - `aidp-deck-standard` is edited only in `skills/aidp-deck-standard/`. Its logo and font are machine-local assets outside Git; `bundles/aidp-design/build.sh` packs them for colleagues. The copy on a feature branch of the team plugin clone and the old bundle folder outside any repository are historical.
 - Screening bundles (criteria, engine, reports) stay in the private local hiring repository; only the entrypoints and the adapter are public. Team, installer, provider and project skills keep their owners; see `docs/skill-consolidation.md`.
 - Standard deck skills call design-workflow, never the reverse. The deck skill owns values (colors, type, frame, components, motion); design-workflow owns mode, decision records, full-page verification and delivery. A brand guide alone is still not a deck spec.
@@ -28,8 +29,6 @@
 - Second Mac still links five skills from an old team repository (June 2026) into the Claude catalog only, keeps five Cursor-generated skills in the Codex catalog and eighteen agent definitions from a removed orchestration plugin. Untouched; retire or register them when that Mac is used for that work.
 - When the work app re-registers its hooks, Codex's position-based trust keys shift and the shifted managed hooks stop running in Codex until `./bootstrap.sh` restores the order. `bootstrap --status` reports it as a hook manifest that needs an update.
 - `hook-dev-resource-guard` test fails on a cold first run on the second Mac (dev server cwd reported as `unknown`) and passes when rerun at once. Suspected cause: the 300 ms `lsof` probe limit; not verified.
-- The public design specification of the organisation's deck standard is now in this public repository (logo and internal figures excluded). The owner has not yet confirmed that this is acceptable; removing it would need a history rewrite.
-- The team's `aidp-ppt-skill` is not registered here: it claims the same "AIDP 덱" request as `aidp-deck-standard` with a different engine. Decide which one owns that request before registering it.
 - No UI workflow implementation blocker. Other machines require their normal pull/bootstrap; no remote-machine changes requested.
 - No implementation blocker. Plugin runtime remains asynchronous; inspect persisted worker receipts for actual cleanup outcomes.
 
