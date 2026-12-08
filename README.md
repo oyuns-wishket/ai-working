@@ -130,7 +130,7 @@ Skill은 Agent Skills 표준 frontmatter의 `name`, `description`을 포함해�
 |---|---|
 | SSOT·환경 | `agent-environment`, `personal-ai-ssot`, `ssotify` |
 | 개발 흐름 | `design-workflow`, `dev-protocol`, `feature-flow`, `multi-session-dev`, `paseo-setup`, `systematic-debugging` |
-| 기획·검증 | `dev-review-deck`, `gen-spec`, `generate-spec`, `knowns` |
+| 기획·검증 | `dev-review-deck`, `gen-spec`, `generate-spec`, `knowns`, `request-card` |
 | 덱·시각 산출물 | `aidp-deck-standard`, `work-portfolio` |
 | 에이전트·연동 | `agent-bot-setup`, `external-consumer-sync`, `hermes-bot-setup`, `knowledge-wiki`, `online-channel-guide` |
 | 인프라·원격 | `customer-infra-ops`, `mac-file-sync`, `project-wiki-context`, `remote-setup`, `remote-ssh-edit` |

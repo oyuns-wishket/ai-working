@@ -28,13 +28,14 @@ A full local inventory found skills that were authored by the repository owner b
 | `aidp-deck-standard` | a feature branch of a local clone of the team plugin repository, registered as an external asset | `skills/aidp-deck-standard/`; the logo and the font file are machine-local assets outside Git |
 | colleague design bundle builder | a folder outside any repository | `bundles/aidp-design/`; build output under `dist/` is ignored |
 | `fde-screening`, `fde-task-screening`, `work-portfolio` | this checkout, uncommitted since their installation | committed and published |
+| `request-card` | two customer-education repositories, one per issue tracker, one copy linked into the Claude catalog only | `skills/request-card/`: detects GitHub or GitLab from the repository and follows its issue template; a customer repository keeps its own copy as a project skill |
 
 The earlier location of the deck skill is now only a historical copy. Edit `skills/aidp-deck-standard/` and rebuild the bundle; do not edit the clone.
 
 Not moved, with the reason:
 
 - Screening bundles (criteria, flow, report engine): private hiring criteria. The local domain repository owns them and the public adapter reaches them through the machine-local registry.
-- Team plugin skills linked from the team marketplace clone: the team owns them. They stay registered as external assets.
+- Team plugin skills linked from the team marketplace clone: the team owns them. They stay registered as external assets. On 2026-12-08 the clone was updated and `deck-persuasion` (argument tree before slides, usable with any deck skill) was registered. The team's `aidp-ppt-skill` was not registered: it claims the same "AIDP 덱" request as `aidp-deck-standard` with a different engine and look, so registering both would make that request ambiguous.
 - The team plugin's own copy of `design-workflow`: a separate edition maintained by its maintainers. The two editions are not merged; a rule wanted in both is ported deliberately.
 - Installer-managed skills (the Flowpass plugin) and provider or vendor catalogs: owned by their installers.
 - Project skills under a project's own `.claude/skills` or `.agents/skills`, and operations skills inside a customer repository: project facts stay with the project.

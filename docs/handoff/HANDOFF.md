@@ -1,6 +1,7 @@
 # HANDOFF — ai-working
 
 ## Next actions
+- MacBook sync for the 2026-12-08 consolidation was started remotely (`/tmp/macbook-ssot-sync.sh`, log `/tmp/macbook-ssot-sync.log` on the MacBook); the MacBook went to sleep before the result was collected. Read that log; if it does not end with `DONE`, rerun the script there.
 - Skill SSOT consolidation (2026-12-08): the deck standard skill and the colleague design bundle builder now live here, and the screening entrypoints and work-portfolio are published. Other Macs: pull, remove the deck skill entry from the local external-assets registry, run bootstrap, run `skills/aidp-deck-standard/scripts/setup_assets.py --from <old copy>`, re-apply Codex hook trust, start a new session. See `docs/impl-notes/2026-12-08-skill-ssot-consolidation.md`.
 - Shared resume/task screening entrypoints are installed locally for both agents; fresh Codex native invocation/record/next-step verification passed for both kinds. Start a new session to load the entrypoints and hooks. Private criteria stay in the selected domain source. See `docs/impl-notes/2026-11-23-screening-codex-ssot.md`. Published 2026-12-08; a machine without the skill or a registered bundle is unaffected by the hook.
 - design-workflow now treats a deck spec supplied by a standard deck skill as the deck master (`small-feature`, no comps for layouts the builder stamps out; hand-written slides still get the new-expression check). Live for both agents on the first Mac and published; validators and tests pass locally; independent review findings folded in. Other machines need their normal pull/bootstrap. See `docs/impl-notes/2026-11-21-design-workflow-standard-deck-skill.md`.
@@ -29,7 +30,7 @@
 - When the work app re-registers its hooks, Codex's position-based trust keys shift and the shifted managed hooks stop running in Codex until `./bootstrap.sh` restores the order. `bootstrap --status` reports it as a hook manifest that needs an update.
 - `hook-dev-resource-guard` test fails on a cold first run on the second Mac (dev server cwd reported as `unknown`) and passes when rerun at once. Suspected cause: the 300 ms `lsof` probe limit; not verified.
 - The public design specification of the organisation's deck standard is now in this public repository (logo and internal figures excluded). The owner has not yet confirmed that this is acceptable; removing it would need a history rewrite.
-- A customer-education request-card skill exists in two project repositories with different issue trackers, and one copy is linked into the Claude home catalog only. Candidate for a shared skill; untouched.
+- The team's `aidp-ppt-skill` is not registered here: it claims the same "AIDP 덱" request as `aidp-deck-standard` with a different engine. Decide which one owns that request before registering it.
 - No UI workflow implementation blocker. Other machines require their normal pull/bootstrap; no remote-machine changes requested.
 - No implementation blocker. Plugin runtime remains asynchronous; inspect persisted worker receipts for actual cleanup outcomes.
 
