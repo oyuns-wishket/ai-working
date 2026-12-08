@@ -86,6 +86,23 @@ covered by the global rule that points to the same file, not by this hook.
 
 Bootstrap installs the hook on every machine. On a machine with no Flowpass MCP server it never fires.
 
+## Screening harness
+
+`screening-harness.sh` is registered for `PreToolUse` and `PostToolUse` (shell tool only), `Stop` and `SubagentStop`.
+It hands the event to the shared adapter in the `fde-screening` skill and has no effect on other work. A call that
+does not invoke the adapter returns nothing. A machine where the skill is not linked, or where no screening bundle is
+registered in `~/.config/ai-working/screening.json`, is unaffected: the dispatcher exits 0 without output.
+
+For an adapter call it enforces the registered bundle's step order. `start` and `step` receive a one-call receipt
+before they run, and a step counts as invoked only when its complete canonical instructions came back in the tool
+result. The bundle's engine rejects a `record` without that invocation. An adapter call that cannot be checked (no
+registered bundle, a step out of order, a run that belongs to another session) is denied; nothing else is ever denied.
+On `Stop` and `SubagentStop` an unfinished run that belongs to the stopping session is reported back, up to the
+bundle's block limit.
+
+Evaluation criteria, applicant material and run records are never in this repository. They stay in the registered
+private bundle and under `~/.local/state/ai-working/screening/`. Setup is in `skills/fde-screening/references/setup.md`.
+
 ## Paseo workspace title
 
 Paseo names a workspace from the first prompt and reads its style only from the repository's
@@ -114,6 +131,7 @@ scope, or another action outside the user's request. A marker alone is not evide
 - Migration dry-runs and already-confirmed commands accepted; unconfirmed writes rejected.
 - Bootstrap preservation of unrelated hooks and repeated installation with zero changes.
 - Flowpass input hold: one delivery per request, lookups untouched, both runtime naming schemes, fail-open paths.
+- Screening dispatcher: silent without the skill, unrelated commands untouched, an adapter call without a registered bundle denied.
 
 Natural-language decisions also need scenario review: a request to deploy an already specified development change,
 a new destructive production change, and a small change within an existing UI should lead to different decisions.

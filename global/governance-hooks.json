@@ -80,6 +80,16 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash $HOME/.claude/hooks/screening-harness.sh",
+            "timeout": 10
+          }
+        ],
+        "matcher": "Bash"
       }
     ],
     "PostToolUse": [
@@ -92,6 +102,16 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash $HOME/.claude/hooks/screening-harness.sh",
+            "timeout": 10
+          }
+        ],
+        "matcher": "Bash"
       }
     ],
     "SessionStart": [
@@ -113,6 +133,28 @@
             "type": "command",
             "command": "node $HOME/.claude/hooks/dev-resource-guard.mjs",
             "timeout": 3
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash $HOME/.claude/hooks/screening-harness.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash $HOME/.claude/hooks/screening-harness.sh",
+            "timeout": 10
           }
         ]
       }

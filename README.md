@@ -132,7 +132,7 @@ Skill은 Agent Skills 표준 frontmatter의 `name`, `description`을 포함해�
 | 기획·검증 | `dev-review-deck`, `gen-spec`, `generate-spec`, `knowns` |
 | 에이전트·연동 | `agent-bot-setup`, `external-consumer-sync`, `hermes-bot-setup`, `knowledge-wiki`, `online-channel-guide` |
 | 인프라·원격 | `customer-infra-ops`, `mac-file-sync`, `project-wiki-context`, `remote-setup`, `remote-ssh-edit` |
-| 개인 업무 | `calendar` |
+| 개인 업무 | `calendar`, `work-portfolio` |
 | 캐릭터 교육 영상 | `video-exp` |
 
 [스킬 통합 기준과 이전 이름 대응표](docs/skill-consolidation.md)를 참고한다. 환경 설치·동기화는 `agent-environment`, 개발 절차는 `dev-protocol`이 소유한다.
@@ -142,6 +142,8 @@ UI 변경은 계획 확정·application source 수정 전에 [UI 사전 판정](
 [design-workflow](skills/design-workflow/SKILL.md)는 도메인과 사용자 과업을 분석해 필요한 경우 쉬운 연출 이름·보완 요청문을 제안한다. UI 모션·차트와 [영상·스크롤 시퀀스·실시간 그래픽·게임형·혼합형](skills/design-workflow/references/graphics-production.md)을 기존 시안 과정에서 고르고, AI 제작부터 웹 전달까지 실제 무료·유료 기능에 맞춰 진행한다. 피드백은 원인을 확인해 디자인·구현 또는 재사용 지침을 개선한다.
 
 [video-exp](skills/video-exp/SKILL.md)는 승인된 캐릭터와 목소리로 짧은 행동 장면을 만들고, 정확한 한국어·계산·자막을 로컬에서 합성한다. 원본과 완성본 기준은 로컬 프로필로 연결하며, 재사용 렌더러와 검수 기준은 이 저장소가 소유한다. [구현·검증 이력](docs/impl-notes/2026-10-21-character-explainer-video.md).
+
+[work-portfolio](skills/work-portfolio/SKILL.md)는 작업 코드·문서·화면에서 개인 역할과 확인된 결과를 찾아 고객·파트너에게 보여줄 HTML 포트폴리오 덱으로 만든다. 편집용 원고와 비공개 근거를 덱과 분리하고, 기존 사례의 추가·갱신에도 사용한다. [구현·검증 이력](docs/impl-notes/2026-11-04-work-portfolio.md).
 
 ## 개인화
 
@@ -164,9 +166,9 @@ skills/personal-ai-ssot/SKILL.md를 읽고 한 번에 한 질문씩 인터뷰해
 | `pre-tool.sh` | 승인 범위를 검증한 DB 변경의 실행 표시 확인 |
 | `session-entry.mjs` | Git 정보와 최대 8 KiB HANDOFF를 한 번 제공 |
 | `prompt-wiki-context.mjs` | wiki 연결 프로젝트에서 요청마다 관련 wiki 문서를 최대 4건, 한 줄 요약·경로와 함께 제시(본문 미주입, 세션 내 중복 제외) |
+| `flowpass-input-rules.mjs` | Flowpass MCP 입력 호출을 요청마다 한 번 보류하고 `global/flowpass-input-rules.md`를 거부 사유로 전달(조회 도구는 통과) |
 | `handoff-sync.sh` | 비활성 호환 진입점; 파일 수정·commit·push 없음 |
 | `scripts/statusline.mjs` | 선택적 모델·프로젝트·컨텍스트 사용률 표시; 외부 플러그인 불필요 |
-| `flowpass-input-rules.mjs` | Flowpass MCP 입력 호출을 요청마다 한 번 보류하고 `global/flowpass-input-rules.md`를 거부 사유로 전달(조회 도구는 통과) |
 
 매 편집 lint·문서 알림은 기본 등록에서 제외한다. 필요한 검증은 작업 완료 시 실행한다. 열린 이슈·디스크 시작 조회는 각각 `AI_WORKING_STARTUP_ISSUES=1`, `AI_WORKING_STARTUP_DISK=1`로 선택한다.
 
@@ -207,3 +209,9 @@ Hook 설정은 기존 Claude/Codex 설정 전체를 덮지 않는다. ai-working
 - [Codex global policy as a generated file](docs/impl-notes/2026-11-30-codex-policy-render.md): `~/.codex/AGENTS.md` is a generated managed block instead of a symlink, so installers such as Flowpass keep their own block without writing into this repository.
 
 - [Standard deck skills and design-workflow](docs/impl-notes/2026-11-21-design-workflow-standard-deck-skill.md): a deck spec supplied by a standard deck skill counts as the deck master, so the skill supplies values and design-workflow supplies mode, records, verification and delivery.
+
+### Shared screening entrypoints
+
+- [fde-screening](skills/fde-screening/SKILL.md): resume screening through the locally registered domain engine.
+- [fde-task-screening](skills/fde-task-screening/SKILL.md): take-home assignment screening through the same native adapter.
+- [Implementation and verification](docs/impl-notes/2026-11-23-screening-codex-ssot.md). Private criteria stay outside this public repository.
