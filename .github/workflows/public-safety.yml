@@ -34,7 +34,7 @@ jobs:
       - name: Validate shell and JSON
         run: |
           git diff-tree --check --root --no-commit-id -r HEAD
-          bash -n bootstrap.sh hooks/*.sh
+          bash -n bootstrap.sh hooks/*.sh bundles/*/build.sh bundles/*/src/*.sh
           python3 -m json.tool manifest.json >/dev/null
           for file in global/*.json; do python3 -m json.tool "$file" >/dev/null; done
       - name: Run hook tests
@@ -49,3 +49,4 @@ jobs:
           python3 -m unittest discover -s skills/project-wiki-context/tests -p 'test_*.py'
           python3 -m unittest discover -s skills/video-exp/tests -p 'test_*.py'
           python3 -m unittest discover -s skills/fde-screening/tests -p 'test_*.py'
+          python3 -m unittest discover -s skills/aidp-deck-standard/tests -p 'test_*.py'

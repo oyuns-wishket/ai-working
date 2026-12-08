@@ -1,6 +1,7 @@
 # HANDOFF — ai-working
 
 ## Next actions
+- Skill SSOT consolidation (2026-12-08): the deck standard skill and the colleague design bundle builder now live here, and the screening entrypoints and work-portfolio are published. Other Macs: pull, remove the deck skill entry from the local external-assets registry, run bootstrap, run `skills/aidp-deck-standard/scripts/setup_assets.py --from <old copy>`, re-apply Codex hook trust, start a new session. See `docs/impl-notes/2026-12-08-skill-ssot-consolidation.md`.
 - Shared resume/task screening entrypoints are installed locally for both agents; fresh Codex native invocation/record/next-step verification passed for both kinds. Start a new session to load the entrypoints and hooks. Private criteria stay in the selected domain source. See `docs/impl-notes/2026-11-23-screening-codex-ssot.md`. Published 2026-12-08; a machine without the skill or a registered bundle is unaffected by the hook.
 - design-workflow now treats a deck spec supplied by a standard deck skill as the deck master (`small-feature`, no comps for layouts the builder stamps out; hand-written slides still get the new-expression check). Live for both agents on the first Mac and published; validators and tests pass locally; independent review findings folded in. Other machines need their normal pull/bootstrap. See `docs/impl-notes/2026-11-21-design-workflow-standard-deck-skill.md`.
 - Flowpass input rules hook runs on the first Mac, the only machine where Flowpass is used, in both Claude Code and Codex. A rule text change needs only `global/flowpass-input-rules.md`. See `docs/impl-notes/2026-11-21-flowpass-input-rules.md`.
@@ -10,6 +11,8 @@
 - Paseo archive resource cleanup is locally installed and verified. SSOT publication authorized; other machines need pull/bootstrap plus explicit plugin installation/reload.
 
 ## Decisions & context
+- `aidp-deck-standard` is edited only in `skills/aidp-deck-standard/`. Its logo and font are machine-local assets outside Git; `bundles/aidp-design/build.sh` packs them for colleagues. The copy on a feature branch of the team plugin clone and the old bundle folder outside any repository are historical.
+- Screening bundles (criteria, engine, reports) stay in the private local hiring repository; only the entrypoints and the adapter are public. Team, installer, provider and project skills keep their owners; see `docs/skill-consolidation.md`.
 - Standard deck skills call design-workflow, never the reverse. The deck skill owns values (colors, type, frame, components, motion); design-workflow owns mode, decision records, full-page verification and delivery. A brand guide alone is still not a deck spec.
 - Flowpass input is gated by a deny-once PreToolUse hook per user request, not by injected context: context on that event arrives after the save. Rules text lives in `global/flowpass-input-rules.md`; lookups are allowlisted and everything else counts as input.
 - Flowpass is used on the first Mac only (owner's decision, 2026-11-21). The second Mac keeps the installed hook, which never fires without a Flowpass MCP server; Flowpass is not connected there.
@@ -25,8 +28,8 @@
 - Second Mac, Codex: none of the 11 managed hooks has ever been trusted there, so the guards do not run in Codex on that Mac. Run `codex_hook_trust.py --apply` there before using Codex on it.
 - When the work app re-registers its hooks, Codex's position-based trust keys shift and the shifted managed hooks stop running in Codex until `./bootstrap.sh` restores the order. `bootstrap --status` reports it as a hook manifest that needs an update.
 - `hook-dev-resource-guard` test fails on a cold first run on the second Mac (dev server cwd reported as `unknown`) and passes when rerun at once. Suspected cause: the 300 ms `lsof` probe limit; not verified.
-- `public-safety` stops at the audit step on an existing agent-bot reference document, so CI has not reached the test steps since 2026-11-03.
-- Portfolio publication checks: existing agent-bot document/history fails local public denylist audit. Node suite had one resource-guard cwd failure; unchanged HEAD and current isolated reruns pass, root cause unconfirmed. These existing files were not modified by the portfolio task.
+- The public design specification of the organisation's deck standard is now in this public repository (logo and internal figures excluded). The owner has not yet confirmed that this is acceptable; removing it would need a history rewrite.
+- A customer-education request-card skill exists in two project repositories with different issue trackers, and one copy is linked into the Claude home catalog only. Candidate for a shared skill; untouched.
 - No UI workflow implementation blocker. Other machines require their normal pull/bootstrap; no remote-machine changes requested.
 - No implementation blocker. Plugin runtime remains asynchronous; inspect persisted worker receipts for actual cleanup outcomes.
 

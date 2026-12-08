@@ -3,3 +3,8 @@ __pycache__/
 *.pyc
 .coverage
 coverage/
+
+# Machine-local skill assets and build outputs (never published)
+skills/aidp-deck-standard/assets/aidp-logo.svg
+skills/aidp-deck-standard/assets/fonts/*.woff2
+bundles/*/dist/

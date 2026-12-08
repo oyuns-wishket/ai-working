@@ -19,6 +19,26 @@ Former entrypoints are removed from the curated home catalog, not retained as du
 
 Generic plans, tests and reviews do not each start a separate approval process. Follow the current user scope and `dev-protocol`; ask only when a material unresolved choice or new scope actually needs it. Meaningful new or risky work still gets appropriate planning and verification.
 
+## Skills moved into this repository (2026-12-08)
+
+A full local inventory found skills that were authored by the repository owner but lived elsewhere. Each now has one source here.
+
+| Skill or asset | Previous location | Now |
+|---|---|---|
+| `aidp-deck-standard` | a feature branch of a local clone of the team plugin repository, registered as an external asset | `skills/aidp-deck-standard/`; the logo and the font file are machine-local assets outside Git |
+| colleague design bundle builder | a folder outside any repository | `bundles/aidp-design/`; build output under `dist/` is ignored |
+| `fde-screening`, `fde-task-screening`, `work-portfolio` | this checkout, uncommitted since their installation | committed and published |
+
+The earlier location of the deck skill is now only a historical copy. Edit `skills/aidp-deck-standard/` and rebuild the bundle; do not edit the clone.
+
+Not moved, with the reason:
+
+- Screening bundles (criteria, flow, report engine): private hiring criteria. The local domain repository owns them and the public adapter reaches them through the machine-local registry.
+- Team plugin skills linked from the team marketplace clone: the team owns them. They stay registered as external assets.
+- The team plugin's own copy of `design-workflow`: a separate edition maintained by its maintainers. The two editions are not merged; a rule wanted in both is ported deliberately.
+- Installer-managed skills (the Flowpass plugin) and provider or vendor catalogs: owned by their installers.
+- Project skills under a project's own `.claude/skills` or `.agents/skills`, and operations skills inside a customer repository: project facts stay with the project.
+
 ## Capabilities kept separate
 
 - `gen-spec` includes an ERP SSOT/delta pipeline, while `generate-spec` handles general specifications. Similar output names do not establish interchangeable procedures.

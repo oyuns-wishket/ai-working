@@ -1,0 +1,4 @@
+interface:
+  display_name: "AIDP Deck Standard"
+  short_description: "AIDP 덱 디자인 표준으로 단일 HTML 발표 덱을 생성하고 검사합니다"
+  default_prompt: "$aidp-deck-standard로 이 자료를 AIDP 덱 디자인 표준 HTML 덱으로 만들고 QA 스크린샷까지 확인해 주세요."

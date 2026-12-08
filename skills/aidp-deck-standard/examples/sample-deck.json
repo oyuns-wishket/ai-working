@@ -1,0 +1,151 @@
+{
+  "title": "2027년 샘플 그룹 운영 계획",
+  "org": "샘플 조직 · 샘플 그룹",
+  "brand": "샘플 그룹",
+  "slides": [
+    {
+      "layout": "cover",
+      "title": "2027년 샘플 그룹\n운영 계획",
+      "columns": [
+        {"metric": "4개 팀 · 30명", "label": "팀장 4명 + 실무 인력 26명"},
+        {"metric": "10종 · 6주", "label": "공통 템플릿으로 9주 → 6주 단축"},
+        {"metric": "50억 목표", "label": "1인당 분기 0.5억 · 납기 준수 92%"}
+      ],
+      "notes": "표지에는 덱 전체를 요약하는 숫자 셋만 둔다. 설명 문장은 여기 발표자 노트에 쓴다. 이 예시의 조직·수치는 모두 지어낸 값이다.",
+      "sources": ["docs/sample-plan.md"]
+    },
+    {
+      "layout": "chart",
+      "title": "현재 출발점(12명)과 연말 목표(30명)",
+      "visual": {
+        "type": "hbar",
+        "rows": [
+          {"title": "조직 인원", "from": {"tag": "현재 2팀 12명", "pct": 40}, "to": {"tag": "연말 4팀 30명", "pct": 100}, "delta": "+18명 충원"},
+          {"title": "연 수주액", "from": {"tag": "현재 누적 20억", "pct": 40}, "to": {"tag": "2027년 50억", "pct": 100}, "delta": "2.5배"},
+          {"title": "건당 규모", "from": {"tag": "건당 0.3~0.6억", "pct": 50}, "to": {"tag": "1인당 분기 0.5억", "pct": 100}, "delta": "연 2억/인"},
+          {"title": "납기 초과 건", "from": {"tag": "현재 5건 누적", "pct": 100}, "to": {"tag": "분기 말 1건 이하", "pct": 4}, "delta": "-4건 해소"}
+        ]
+      },
+      "notes": "수평 비교 막대는 현재(회색)와 목표(파랑) 두 줄을 같은 축에 둔다. 백분율은 각 행 안에서만 비교한다."
+    },
+    {
+      "layout": "chart",
+      "title": "연말 4개 팀 · 30명 조직 구조",
+      "visual": {
+        "type": "org",
+        "top": {"who": "운영 전담 팀장 4명", "roles": [
+          {"icon": "shield", "label": "요구 범위 합의"},
+          {"icon": "clock", "label": "주간 진척 확인"},
+          {"icon": "code", "label": "산출물 검토"},
+          {"icon": "users", "label": "월 1회 개별 면담"}
+        ]},
+        "teams": [
+          {"name": "A팀", "count": "8명", "stat": "팀장 1 + 실무 7명", "meta": ["연 14억 수행 · 템플릿 3종", "상반기 B팀 분리"]},
+          {"name": "B팀 · 상반기 신설", "count": "8명", "stat": "팀장 1 + 실무 7명", "meta": ["내부 전환 + 신규 채용", "하반기 분기 4억"], "new": true},
+          {"name": "C팀 · 하반기 신설", "count": "7명", "stat": "팀장 1 + 실무 6명", "meta": ["온보딩 담당 1명 포함", "3분기 수행 시작"], "new": true},
+          {"name": "D팀 · 하반기 신설", "count": "7명", "stat": "팀장 1 + 실무 6명", "meta": ["경력 채용 중심", "연말 체제 완성"], "new": true}
+        ]
+      },
+      "notes": "신설 팀은 흰 바탕에 파란 외곽선(is-new)으로 구분한다."
+    },
+    {
+      "layout": "chart",
+      "title": "충원 일정에 맞춘 분기별 수주 목표",
+      "visual": {
+        "type": "bars",
+        "unit": "억",
+        "max": 20,
+        "step": 5,
+        "legend": [
+          {"label": "분기 수주", "color": "#d4d4d8"},
+          {"label": "연간 누적 (목표 50억)", "kind": "line", "color": "#0071e3"}
+        ],
+        "categories": [
+          {"label": "1분기", "sub": "실무 10명", "value": 8},
+          {"label": "2분기", "sub": "실무 17명", "value": 11},
+          {"label": "3분기", "sub": "실무 22명", "value": 14},
+          {"label": "4분기", "sub": "실무 26명", "value": 17, "fill": "pale"}
+        ],
+        "line": {"values": [8, 19, 33, 50], "max": 50, "step": 10, "labels": ["누적 8억", "누적 19억", "누적 33억", "누적 50억"]}
+      },
+      "notes": "세로 막대 + 누적 꺾은선. 왼쪽 축은 분기, 오른쪽 축(파랑)은 누적이다."
+    },
+    {
+      "layout": "chart",
+      "title": "수주 · 납기 4대 지표",
+      "visual": {
+        "type": "bullet",
+        "rows": [
+          {"name": "연간 수주액", "fill": 77, "min": 62, "stretch": 92, "value": "목표 50억", "value_sub": "최소 40억 · 도전 60억"},
+          {"name": "납기 준수율", "fill": 92, "min": 85, "stretch": 97, "value": "목표 92%", "value_sub": "최소 85% · 도전 97%"},
+          {"name": "계획 대비 투입 편차", "fill": 70, "min": 55, "stretch": 85, "value": "목표 ±10%", "value_sub": "최소 ±15% · 도전 ±5%"},
+          {"name": "1년 내 재의뢰율", "fill": 50, "min": 35, "stretch": 70, "value": "목표 25%", "value_sub": "최소 15% · 도전 35%"}
+        ]
+      },
+      "notes": "불릿 범위 차트. 채움이 목표, 얇은 회색 선이 최소, 굵은 검정 선이 도전 기준이다."
+    },
+    {
+      "layout": "chart",
+      "title": "본부부터 개인까지 이어지는 지표 연결",
+      "visual": {
+        "type": "impact",
+        "tiers": [
+          {"who": "본부", "style": "dark", "nums": [{"b": "120억", "span": "연 수주"}, {"b": "92%", "span": "납기 준수"}, {"b": "25%", "span": "재의뢰"}]},
+          {"who": "샘플 그룹", "style": "primary", "nums": [{"b": "50억", "span": "연 수주"}, {"b": "92%", "span": "납기 준수"}, {"b": "10종", "span": "공통 템플릿"}]},
+          {"who": "팀", "nums": [{"b": "12.5억", "span": "연 수주"}, {"b": "1건 이하", "span": "납기 초과"}, {"b": "3종", "span": "공통 템플릿"}]},
+          {"who": "개인", "nums": [{"b": "0.5억", "span": "분기 수행"}, {"b": "92%", "span": "납기 준수"}, {"b": "1종", "span": "템플릿 기여"}]}
+        ]
+      },
+      "notes": "상하향 연결. 강조 단계는 primary(파란 외곽선), 최상위는 dark."
+    },
+    {
+      "layout": "chart",
+      "title": "실적을 같은 잣대로 인정하는 4가지 기준",
+      "visual": {
+        "type": "icons",
+        "cards": [
+          {"icon": "check", "title": "검수 통과일 기준", "sub": "첫 검수 통과일을 완료일로 본다", "accent": true},
+          {"icon": "calendar", "title": "합의 납기 기준", "sub": "계약서와 변경 합의서의 날짜만 본다"},
+          {"icon": "git", "title": "재사용 실적 기준", "sub": "다른 과제에 실제로 쓰인 건만 센다"},
+          {"icon": "database", "title": "기록 출처 기준", "sub": "업무 시스템 기록으로만 계산한다"}
+        ]
+      },
+      "notes": "2×2 아이콘 카드. 한 장에 4개까지."
+    },
+    {
+      "layout": "chart",
+      "title": "공통 템플릿을 만들고 퍼뜨리는 4단계",
+      "visual": {
+        "type": "steps",
+        "steps": [
+          {"title": "후보 3종 선정", "sub": "1인당 주 3시간 배정", "caption": "1단계 · 반기 초"},
+          {"title": "양식 · 구조 통일", "sub": "팀장 상호 검토", "caption": "2단계 · 제작과 검수"},
+          {"title": "전체 공유 회의", "sub": "월 2회 사용법 안내", "caption": "3단계 · 월 2회"},
+          {"title": "표준 목록 등재", "sub": "3회 사용 확인 후 채택", "caption": "4단계 · 분기마다"}
+        ]
+      },
+      "notes": "계단식 상승 도형. 단계마다 상자가 높아지고 색이 짙어진다."
+    },
+    {
+      "layout": "chart",
+      "title": "손으로 그린 SVG 장표 예시",
+      "visual": {
+        "type": "svg",
+        "viewBox": "0 0 1080 385",
+        "label": "두 상자를 화살표로 잇는 도식",
+        "body": "<defs><marker id=\"arr9\" viewBox=\"0 0 10 10\" refX=\"7\" refY=\"5\" markerWidth=\"6.5\" markerHeight=\"6.5\" orient=\"auto\"><path d=\"M 0 1.5 L 8.5 5 L 0 8.5 z\" fill=\"#0071e3\"/></marker></defs><g class=\"dk-anim-right\" style=\"--d:100ms\"><rect x=\"120\" y=\"120\" width=\"320\" height=\"140\" rx=\"10\" fill=\"#f7f7f9\" stroke=\"#111114\" stroke-width=\"2\"/><text x=\"280\" y=\"182\" text-anchor=\"middle\" font-size=\"18.5\" font-weight=\"750\" fill=\"#111114\">입력</text><text x=\"280\" y=\"212\" text-anchor=\"middle\" font-size=\"14.5\" font-weight=\"650\" fill=\"#6b6b70\">덱 명세 JSON</text></g><line class=\"dk-anim-right\" style=\"--d:260ms\" x1=\"444\" y1=\"190\" x2=\"620\" y2=\"190\" stroke=\"#0071e3\" stroke-width=\"3\" marker-end=\"url(#arr9)\"/><g class=\"dk-anim-right\" style=\"--d:360ms\"><rect x=\"640\" y=\"120\" width=\"320\" height=\"140\" rx=\"10\" fill=\"#ffffff\" stroke=\"#0071e3\" stroke-width=\"2.2\"/><text x=\"800\" y=\"182\" text-anchor=\"middle\" font-size=\"18.5\" font-weight=\"750\" fill=\"#0071e3\">출력</text><text x=\"800\" y=\"212\" text-anchor=\"middle\" font-size=\"14.5\" font-weight=\"650\" fill=\"#6b6b70\">단일 HTML 덱</text></g>"
+      },
+      "notes": "svg 타입은 규격 안에서 손으로 그린 도식을 넣을 때 쓴다. marker id 는 장표마다 유일하게 한다."
+    },
+    {
+      "layout": "closing",
+      "title": "2027년 말 샘플 그룹 달성 목표",
+      "columns": [
+        {"metric": "50억 · 92%", "label": "4개 팀 30명 · 납기 준수"},
+        {"metric": "10종 · 6주", "label": "공통 템플릿 · 표준 목록 3종+"},
+        {"metric": "18명+ · 공백 0", "label": "0.5억 단독 수행 · 핵심 업무 분산"}
+      ],
+      "notes": "마무리 장표는 표지와 같은 3열 구조를 어두운 바탕에 둔다."
+    }
+  ]
+}
