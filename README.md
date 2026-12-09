@@ -223,3 +223,4 @@ Hook 설정은 기존 Claude/Codex 설정 전체를 덮지 않는다. ai-working
 - [fde-screening](skills/fde-screening/SKILL.md): resume screening through the locally registered domain engine.
 - [fde-task-screening](skills/fde-task-screening/SKILL.md): take-home assignment screening through the same native adapter.
 - [Implementation and verification](docs/impl-notes/2026-11-23-screening-codex-ssot.md). Private criteria stay outside this public repository.
+- [Result contract follows the bundle](docs/impl-notes/2026-12-09-screening-result-contract.md): results pass the bundle's report path, score split and reasons through unchanged; criteria numbers are never copied here.
