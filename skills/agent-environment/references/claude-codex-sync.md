@@ -47,7 +47,7 @@ MCP registrations, account tokens, trust levels, TCC permissions, and provider-s
 
 - Edit source skills and source rules in this repo. Both agents resolve the same file; platform-specific tool names are interpreted per the global platform-translation rule, not forked into adapters.
 - A new skill under `skills/` becomes discoverable by both agents on every Mac after `bootstrap.sh` — no per-skill registration.
-- Never put tokens, `~/.claude.json`, Keychain contents, `cswap` account exports, or machine-only launchd/TCC state in this repo.
+- Never put tokens, `~/.claude.json`, Keychain contents, CLIProxy auth files, or machine-only launchd/TCC state in this repo.
 - A hook may enforce a rule on one platform; the rule itself remains global policy. Do not claim a hook is shared merely because the intent is shared.
 
 ## Runtime readiness and assets

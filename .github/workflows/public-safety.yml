@@ -50,3 +50,4 @@ jobs:
           python3 -m unittest discover -s skills/video-exp/tests -p 'test_*.py'
           python3 -m unittest discover -s skills/fde-screening/tests -p 'test_*.py'
           python3 -m unittest discover -s skills/aidp-deck-standard/tests -p 'test_*.py'
+          python3 -m unittest discover -s skills/cliproxy-accounts/tests -p 'test_*.py'

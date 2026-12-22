@@ -36,7 +36,7 @@ Tailscale로 기존 Mac mini와 새 Mac의 실제 연결을 확인하면 기존 
 | 원격 코드 편집 | SSH·VS Code·Remote-SSH | `remote-ssh-edit` |
 | Mac 간 파일 전송·동기화 | Tailscale·Taildrop·SSH/rsync | `mac-file-sync` |
 | 여러 Mac의 AI 환경 동기화 | 승인된 Git commit/push → 다른 Mac의 pull·bootstrap·장치별 검증 | `agent-environment` |
-| 복수 계정·봇 | 선택한 cswap, Hermes 또는 Codex 기반 bot runtime·연동 | `agent-environment`, `hermes-bot-setup`, `agent-bot-setup` |
+| 공유 계정·봇 | CLIProxy 팀플랜 계정 등록·해지, Hermes 또는 Codex 기반 bot runtime·연동 | `cliproxy-accounts`, `hermes-bot-setup`, `agent-bot-setup` |
 
 기존 설치를 재사용하고 작업에 필요한 누락 항목을 설치한다. 라이브러리는 해당 프로젝트의 packageManager·lockfile과 디자인 게이트를 따른다. 여러 Mac 구성은 현재 기기와 원격 기기 양쪽에서 확인하며, 완료 보고에 장치별 검증과 남은 로그인·GUI·OS 권한 단계를 명시한다.
 
@@ -217,6 +217,8 @@ Hook 설정은 기존 Claude/Codex 설정 전체를 덮지 않는다. ai-working
 - [Standard deck skills and design-workflow](docs/impl-notes/2026-11-21-design-workflow-standard-deck-skill.md): a deck spec supplied by a standard deck skill counts as the deck master, so the skill supplies values and design-workflow supplies mode, records, verification and delivery.
 
 - [Skill SSOT consolidation](docs/impl-notes/2026-12-08-skill-ssot-consolidation.md): a full local inventory, the deck standard skill and the colleague bundle builder moved into this repository, long-uncommitted skills published, and the history audit failure that had stopped CI removed.
+
+- [CLIProxy account hand-over](docs/impl-notes/2026-12-22-cliproxy-accounts.md): register/release shared Claude/Codex accounts through the proxy Management API with no token backup, `cswap` removed, and a review of what the one-person-per-account rule still needs.
 
 ### Shared screening entrypoints
 
