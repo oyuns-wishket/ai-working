@@ -220,6 +220,8 @@ Hook 설정은 기존 Claude/Codex 설정 전체를 덮지 않는다. ai-working
 
 - [CLIProxy account hand-over](docs/impl-notes/2026-12-22-cliproxy-accounts.md): register/release shared Claude/Codex accounts through the proxy Management API with no token backup, `cswap` removed, and a review of what the one-person-per-account rule still needs.
 
+- [Agent tool auto-update](docs/impl-notes/2026-12-27-agent-tools-auto-update.md): why new models never appeared in Paseo (compiled manifest, no npm auto-update, desktop update only on quit, daemon never restarted) and the hourly job that upgrades Claude Code, Codex, Paseo CLI/app and restarts the daemon when idle.
+
 ### Shared screening entrypoints
 
 - [fde-screening](skills/fde-screening/SKILL.md): resume screening through the locally registered domain engine.
